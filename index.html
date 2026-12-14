@@ -1,0 +1,3637 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>福建舰 CV-18 · 舰载机甲板闭环调度（手机竖屏版）</title>
+<style>
+:root {
+  --bg: #07131f;
+  --panel: #0c1c2cf2;
+  --panel-solid: #0d1e2f;
+  --border: #1e3b54;
+  --border-hi: #346489;
+  --text: #e2eff8;
+  --muted: #84a4be;
+  --accent: #38bdf8;
+  --j15: #38bdf8;
+  --j35: #a78bfa;
+  --kj600: #f59e0b;
+  --z20: #34d399;
+  --ok: #22c55e;
+  --warn: #f59e0b;
+  --err: #ef4444;
+  --safe-b: env(safe-area-inset-bottom, 0px);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+html, body {
+  width: 100%; height: 100%; overflow: hidden;
+  background: var(--bg); color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  user-select: none; -webkit-user-select: none;
+}
+#app {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%; height: 100%;
+  overflow: hidden;
+}
+
+/* Top Bar */
+#topbar {
+  height: 46px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  padding: 0 10px;
+  background: #091726;
+  border-bottom: 1px solid var(--border);
+  z-index: 40;
+}
+.brand { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1; }
+.brand-badge {
+  background: linear-gradient(135deg, #1d4ed8, #0284c7);
+  color: #fff; font-weight: 800; font-size: 11px; letter-spacing: .3px;
+  padding: 3px 7px; border-radius: 5px; flex-shrink: 0;
+}
+.status-pill {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 999px;
+  background: #0d2b22; color: #4ade80; border: 1px solid #166534;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 175px;
+  cursor: pointer;
+}
+.status-pill.warn { background: #2e1d0b; color: #fbbf24; border-color: #92400e; }
+.status-pill.err { background: #301116; color: #f87171; border-color: #991b1b; }
+.status-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
+
+.top-controls { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  height: 30px; padding: 0 10px; border-radius: 7px;
+  border: 1px solid var(--border); background: #10253a; color: var(--text);
+  font-size: 12px; font-weight: 600; cursor: pointer; transition: .15s;
+  white-space: nowrap;
+}
+.btn:hover:not(:disabled) { border-color: var(--border-hi); background: #16324d; }
+.btn:disabled { opacity: .4; cursor: not-allowed; }
+.btn.active { background: #0c4a6e; border-color: var(--accent); color: #e0f2fe; }
+.btn.primary { background: #0284c7; border-color: #38bdf8; color: #fff; }
+.btn.primary:hover:not(:disabled) { background: #0369a1; }
+.btn.success { background: #15803d; border-color: #4ade80; color: #fff; }
+.btn.success:hover:not(:disabled) { background: #166534; }
+.btn.danger { background: #45141c; border-color: #991b1b; color: #fca5a5; }
+.btn.danger:hover:not(:disabled) { background: #7f1d1d; color: #fff; }
+.btn.sm { height: 28px; padding: 0 9px; font-size: 11.5px; }
+
+/* Collapsible Top Menu Drawer */
+#menuDrawer {
+  position: absolute; top: 46px; left: 0; right: 0;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border-hi);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  padding: 10px 12px;
+  display: none; flex-direction: column; gap: 9px;
+  z-index: 38;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, .55);
+}
+#menuDrawer.open { display: flex; }
+.menu-group-title {
+  font-size: 10.5px; font-weight: 700; color: var(--muted); letter-spacing: .4px;
+}
+.menu-grid {
+  display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px;
+}
+.menu-grid.three { grid-template-columns: repeat(3, 1fr); }
+.menu-grid .btn { height: 34px; font-size: 12px; }
+
+/* Main Stage */
+#stage {
+  flex: 1; position: relative; overflow: hidden;
+  background: #061828; min-height: 0;
+}
+#deckCanvas {
+  display: block; width: 100%; height: 100%;
+  cursor: grab; touch-action: none;
+}
+#deckCanvas.dragging { cursor: grabbing; }
+#deckCanvas.editing { cursor: crosshair; }
+
+.stage-hud {
+  position: absolute; left: 8px; top: 8px;
+  display: flex; flex-direction: column; gap: 4px; pointer-events: none; z-index: 5;
+}
+.legend-chip {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 7px; border-radius: 5px;
+  background: rgba(7, 19, 31, .82); border: 1px solid rgba(52, 100, 137, .55);
+  font-size: 10.5px; color: #cbd5e1; backdrop-filter: blur(4px);
+}
+.legend-swatch { width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
+.legend-line { width: 14px; height: 0; border-top: 2px solid #e2e8f0; flex-shrink: 0; }
+.legend-line.dashed { border-top-style: dashed; }
+.legend-row { display: flex; flex-wrap: wrap; gap: 4px; max-width: 175px; }
+
+#modeBanner {
+  position: absolute; left: 8px; right: 8px; top: 8px;
+  display: none; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 7px 10px; border-radius: 8px;
+  background: rgba(12, 42, 68, .96); border: 1px solid #38bdf8;
+  color: #e0f2fe; font-size: 11.5px; font-weight: 600; z-index: 16;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .5);
+}
+#modeBanner.show { display: flex; }
+.mode-actions { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+
+.zoom-bar {
+  position: absolute; right: 8px; bottom: 10px;
+  display: flex; align-items: center; gap: 2px;
+  background: rgba(9, 23, 38, .88); border: 1px solid var(--border);
+  border-radius: 8px; padding: 3px; z-index: 6;
+}
+.zoom-bar .btn { height: 28px; min-width: 28px; padding: 0 7px; border: none; background: transparent; font-size: 12px; }
+.zoom-bar .btn:hover { background: #16324d; }
+#zoomLabel { font-size: 10.5px; color: var(--muted); min-width: 34px; text-align: center; font-variant-numeric: tabular-nums; }
+
+/* Floating quick-selected craft pill on stage when sidebar is collapsed */
+#quickCraftChip {
+  position: absolute; left: 8px; bottom: 10px;
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 10px; border-radius: 8px;
+  background: rgba(9, 23, 38, .9); border: 1px solid var(--border-hi);
+  color: var(--text); font-size: 11.5px; font-weight: 700; z-index: 6;
+  cursor: pointer; backdrop-filter: blur(4px);
+}
+#quickCraftChip .craft-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+#toast {
+  position: absolute; left: 50%; top: 52px; transform: translateX(-50%);
+  max-width: calc(100% - 24px);
+  padding: 6px 12px; border-radius: 8px; font-size: 11.5px; font-weight: 600;
+  background: rgba(12, 34, 56, .96); border: 1px solid var(--accent); color: #e0f2fe;
+  pointer-events: none; opacity: 0; transition: opacity .2s; z-index: 45;
+  text-align: center;
+}
+#toast.show { opacity: 1; }
+
+/* Collapsible Inspector Drawer (Bottom Sheet on Mobile, Right Drawer on Wide Screens) */
+#sidebarBackdrop {
+  position: absolute; inset: 46px 0 0 0;
+  background: rgba(2, 10, 18, .48);
+  display: none; z-index: 25;
+}
+#sidebarBackdrop.open { display: block; }
+
+#sidebar {
+  position: absolute; left: 0; right: 0; bottom: 44px;
+  max-height: 68vh;
+  background: var(--panel);
+  border-top: 1px solid var(--border-hi);
+  border-radius: 14px 14px 0 0;
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  display: none; flex-direction: column;
+  overflow-y: auto; padding: 8px 12px 14px; gap: 9px;
+  z-index: 30;
+  box-shadow: 0 -10px 30px rgba(0, 0, 0, .55);
+}
+#sidebar.open { display: flex; }
+
+.sheet-handle-bar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding-bottom: 4px; border-bottom: 1px solid rgba(30, 59, 84, .6);
+  flex-shrink: 0;
+}
+.sheet-pill {
+  width: 38px; height: 4px; border-radius: 99px; background: var(--border-hi);
+  margin: 0 auto;
+}
+
+.sec-title {
+  font-size: 11.5px; font-weight: 700; letter-spacing: .3px;
+  color: var(--muted);
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+}
+.craft-tabs {
+  display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px;
+  max-height: 132px; overflow-y: auto; padding-right: 2px; flex-shrink: 0;
+}
+.craft-tab {
+  display: flex; flex-direction: column; gap: 2px;
+  padding: 7px 8px; border-radius: 7px; text-align: left;
+  border: 1px solid var(--border); background: #0a1826; color: var(--text);
+  cursor: pointer; transition: .15s;
+}
+.craft-tab:hover { border-color: var(--border-hi); }
+.craft-tab.active { background: #102c44; border-color: var(--accent); box-shadow: inset 0 0 0 1px rgba(56,189,248,.25); }
+.craft-tab.unclosed { border-color: #92400e; }
+.craft-tab-head { display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; font-weight: 700; }
+.craft-tab-sub { font-size: 10px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.craft-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+.loop-tag { font-size: 9.5px; font-weight: 700; padding: 1px 4px; border-radius: 3px; }
+.loop-tag.ok { background: #0f3224; color: #4ade80; }
+.loop-tag.warn { background: #3b240a; color: #fbbf24; }
+
+/* Add aircraft & Save Cases inline drawers */
+#addPanel, #savePanel {
+  display: none; flex-direction: column; gap: 8px;
+  background: #0b2238; border: 1px solid #38bdf8; border-radius: 8px; padding: 10px; flex-shrink: 0;
+}
+#addPanel.show, #savePanel.show { display: flex; }
+.save-row { display: flex; gap: 6px; }
+.text-input {
+  flex: 1; min-width: 0; height: 32px; padding: 0 9px; border-radius: 6px;
+  border: 1px solid var(--border-hi); background: #07131f; color: var(--text);
+  font-size: 12px;
+}
+.text-input:focus { outline: none; border-color: var(--accent); }
+.save-list { display: flex; flex-direction: column; gap: 5px; max-height: 150px; overflow-y: auto; }
+.save-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  background: #071422; border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px;
+}
+.save-meta { display: flex; flex-direction: column; min-width: 0; }
+.save-name { font-size: 11.5px; font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.save-sub { font-size: 10px; color: var(--muted); }
+.save-btns { display: flex; gap: 4px; flex-shrink: 0; }
+
+.card {
+  background: #091624; border: 1px solid var(--border);
+  border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 9px; flex-shrink: 0;
+}
+.loop-banner {
+  font-size: 11.5px; line-height: 1.45; padding: 7px 9px; border-radius: 6px;
+  display: flex; flex-direction: column; gap: 6px;
+}
+.loop-banner.ok { background: #0b261d; border: 1px solid #166534; color: #86efac; }
+.loop-banner.warn { background: #2c1b09; border: 1px solid #b45309; color: #fde68a; }
+
+.field { display: flex; flex-direction: column; gap: 5px; }
+.field-row { display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; color: var(--muted); }
+.field-val { color: var(--text); font-weight: 700; font-variant-numeric: tabular-nums; }
+.seg-group { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+.seg-group.four { grid-template-columns: repeat(4, 1fr); }
+.seg-btn {
+  height: 30px; border-radius: 6px; border: 1px solid var(--border);
+  background: #0d2033; color: var(--muted); font-size: 11.5px; font-weight: 600;
+  cursor: pointer; transition: .12s;
+}
+.seg-btn:hover { color: var(--text); border-color: var(--border-hi); }
+.seg-btn.active { background: #0c4a6e; border-color: var(--accent); color: #fff; }
+input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; height: 6px; }
+.num-input-wrap { display: inline-flex; align-items: center; gap: 4px; }
+.num-input {
+  width: 70px; height: 28px; padding: 0 6px; border-radius: 6px;
+  border: 1px solid var(--border-hi); background: #07131f; color: var(--text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px; font-weight: 700; text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.num-input:focus { outline: none; border-color: var(--accent); background: #0b1e30; }
+.num-unit { font-size: 11.5px; color: var(--muted); font-weight: 600; }
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.form-chip {
+  display: flex; align-items: center; justify-content: space-between; gap: 5px;
+  background: #07131f; border: 1px solid var(--border); border-radius: 6px; padding: 4px 7px;
+  font-size: 11px; color: var(--muted); font-weight: 600;
+}
+.form-chip .num-input { width: 46px; height: 26px; padding: 0 4px; text-align: center; }
+.form-preview {
+  font-size: 11px; color: #bae6fd; background: rgba(14, 165, 233, .12);
+  border: 1px solid rgba(56, 189, 248, .28); border-radius: 6px; padding: 5px 8px;
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+}
+.form-preview.dup { color: #fca5a5; background: rgba(239, 68, 68, .15); border-color: rgba(239, 68, 68, .5); cursor: pointer; }
+.action-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.action-row.three { grid-template-columns: 1.4fr 1fr 0.8fr; }
+.hint-box {
+  font-size: 11px; line-height: 1.45; color: var(--muted);
+  background: #07121d; border: 1px dashed #1e3b54; border-radius: 6px; padding: 7px 9px;
+}
+.conflict-list { display: flex; flex-direction: column; gap: 5px; max-height: 92px; overflow-y: auto; }
+.conflict-item {
+  font-size: 11.5px; padding: 6px 8px; border-radius: 5px;
+  background: #2b1318; border: 1px solid #7f1d1d; color: #fca5a5; cursor: pointer;
+}
+.conflict-item:hover { background: #3f1820; }
+
+/* Collapsible Bottom Timeline & Mini Transport */
+#timeline {
+  flex-shrink: 0;
+  background: #091726;
+  border-top: 1px solid var(--border);
+  display: flex; flex-direction: column;
+  padding-bottom: var(--safe-b);
+  z-index: 35;
+}
+.time-bar {
+  height: 44px; display: flex; align-items: center; justify-content: space-between;
+  padding: 0 10px; gap: 6px; flex-shrink: 0;
+}
+.transport { display: flex; align-items: center; gap: 5px; flex: 1; min-width: 0; }
+#clockDisplay {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px; font-weight: 700; color: #7dd3fc;
+  background: #07131f; border: 1px solid var(--border);
+  padding: 4px 7px; border-radius: 5px; text-align: center;
+  white-space: nowrap;
+}
+.gantt-collapse-body {
+  display: none; flex-direction: column;
+  border-top: 1px solid #152d43;
+}
+#timeline.expanded .gantt-collapse-body { display: flex; }
+
+.phase-legend {
+  display: flex; align-items: center; gap: 8px; font-size: 10px; color: var(--muted);
+  padding: 5px 10px; background: #0a1929; border-bottom: 1px solid #152d43;
+  overflow-x: auto; flex-shrink: 0;
+}
+.pl-item { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.pl-box { width: 8px; height: 7px; border-radius: 2px; }
+
+#ganttWrap {
+  height: 176px; position: relative; overflow-y: auto; overflow-x: hidden;
+  background: #081523; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+#ganttCanvas { display: block; width: 100%; cursor: pointer; touch-action: pan-y; }
+
+/* Desktop / Tablet Landscape Adaptation */
+@media (min-width: 861px) {
+  #sidebar {
+    left: auto; right: 12px; top: 56px; bottom: 56px;
+    width: 320px; max-height: none;
+    border: 1px solid var(--border-hi);
+    border-radius: 12px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, .55);
+  }
+  #menuDrawer {
+    left: auto; right: 12px; width: 380px;
+    border: 1px solid var(--border-hi); border-top: none;
+    border-radius: 0 0 12px 12px;
+  }
+  .menu-grid { grid-template-columns: repeat(3, 1fr); }
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="topbar">
+    <div class="brand">
+      <span class="brand-badge">CV-18 福建舰</span>
+      <span id="statusPill" class="status-pill" title="点击查看状态/冲突"><span class="status-dot"></span><span id="statusText">闭环 32/32 · 0 冲突</span></span>
+    </div>
+    <div class="top-controls">
+      <button id="btnUndoStep" class="btn sm" disabled title="撤销上一步路径修改 (Ctrl/Cmd+Z)">↶ 撤销</button>
+      <button id="btnToggleInspector" class="btn sm">✈ 调度</button>
+      <button id="btnToggleMenu" class="btn sm">☰ 菜单</button>
+    </div>
+  </header>
+
+  <!-- Collapsible Top Menu Drawer -->
+  <div id="menuDrawer">
+    <div class="menu-group-title">编队预设</div>
+    <div class="menu-grid">
+      <button id="btnCyclic32" class="btn primary">双编队32机</button>
+      <button id="btnMassPreset" class="btn">满编16机</button>
+      <button id="btnReset" class="btn">四机基础</button>
+      <button id="btnClearDeck" class="btn danger">清空甲板</button>
+    </div>
+    <div class="menu-group-title">视图与存档功能</div>
+    <div class="menu-grid three">
+      <button id="btnOrient" class="btn active" title="切换航母竖向/横向显示">竖屏航母</button>
+      <button id="btnSchematic" class="btn active">示意标注</button>
+      <button id="btnTrails" class="btn active">全机轨迹</button>
+      <button id="btnCraftNames" class="btn active">飞机名称</button>
+      <button id="btnSound" class="btn">音效: 关</button>
+      <button id="btnOpenSaves" class="btn">案例存档</button>
+      <button id="btnCloseMenu" class="btn" style="grid-column:1 / -1;">收起菜单</button>
+    </div>
+  </div>
+
+  <!-- Main Vertical Carrier Stage -->
+  <main id="stage">
+    <canvas id="deckCanvas"></canvas>
+    <div class="stage-hud" id="stageHud">
+      <div class="legend-row">
+        <span class="legend-chip"><span class="legend-line"></span>实线=出动</span>
+        <span class="legend-chip"><span class="legend-line dashed"></span>虚线=返航</span>
+      </div>
+      <div class="legend-row">
+        <span class="legend-chip"><span class="legend-swatch" style="background:var(--j15)"></span>J-15T</span>
+        <span class="legend-chip"><span class="legend-swatch" style="background:var(--j35)"></span>J-35</span>
+        <span class="legend-chip"><span class="legend-swatch" style="background:var(--kj600)"></span>KJ-600</span>
+        <span class="legend-chip"><span class="legend-swatch" style="background:var(--z20)"></span>Z-20J</span>
+      </div>
+    </div>
+    <div id="modeBanner">
+      <span id="modeBannerText">路径编辑中</span>
+      <div class="mode-actions">
+        <button id="btnModeUndo" class="btn sm" style="display:none;">撤回点</button>
+        <button id="btnExitMode" class="btn sm primary">完成</button>
+      </div>
+    </div>
+    <button id="quickCraftChip" title="点击展开/收起飞机调度面板">
+      <span id="quickCraftDot" class="craft-dot" style="background:#34d399"></span>
+      <span id="quickCraftLabel">S1-Z20 · 甲板待命</span>
+    </button>
+    <div class="zoom-bar">
+      <button id="btnZoomOut" class="btn" title="缩小">−</button>
+      <span id="zoomLabel">100%</span>
+      <button id="btnZoomIn" class="btn" title="放大">+</button>
+      <button id="btnFit" class="btn" title="适应甲板">全景</button>
+    </div>
+    <div id="toast"></div>
+  </main>
+
+  <div id="sidebarBackdrop"></div>
+
+  <!-- Collapsible Inspector Drawer -->
+  <aside id="sidebar">
+    <div class="sheet-handle-bar">
+      <span style="font-size:11px;font-weight:700;color:#7dd3fc;">甲板调度控制面板</span>
+      <div class="sheet-pill"></div>
+      <button id="btnCloseSidebar" class="btn sm" style="height:24px;padding:0 8px;">收起 ✕</button>
+    </div>
+
+    <div class="sec-title">
+      <span id="fleetCountTitle">舰载机编队 (4架)</span>
+      <button id="btnOpenAdd" class="btn primary sm">+ 添加飞机</button>
+    </div>
+
+    <div id="addPanel">
+      <div class="sec-title" style="color:#7dd3fc;">
+        <span>加入新舰载机</span>
+        <button id="btnCloseAdd" class="btn sm" style="height:24px;padding:0 7px;">取消</button>
+      </div>
+      <div class="field">
+        <div class="field-row"><span>选择机型 (4选1)</span></div>
+        <div id="newTypeBtns" class="seg-group four">
+          <button class="seg-btn active" data-type="J15">J-15T</button>
+          <button class="seg-btn" data-type="J35">J-35</button>
+          <button class="seg-btn" data-type="KJ600">KJ-600</button>
+          <button class="seg-btn" data-type="Z20">Z-20J</button>
+        </div>
+      </div>
+      <div class="field">
+        <div class="field-row"><span>编队与架次定义</span><span id="newFormCode" class="field-val" style="color:#7dd3fc;">S1-J15-01</span></div>
+        <div id="newSqBtns" class="seg-group four">
+          <button class="seg-btn active" data-sq="1">1编队</button>
+          <button class="seg-btn" data-sq="2">2编队</button>
+          <button class="seg-btn" data-sq="3">3编队</button>
+          <button class="seg-btn" data-sq="4">4编队</button>
+        </div>
+        <div class="form-grid">
+          <label class="form-chip"><span>第</span><input id="newSquadronInput" class="num-input" type="number" min="1" max="99" step="1" value="1"><span>编队</span></label>
+          <label class="form-chip"><span>第</span><input id="newSlotInput" class="num-input" type="number" min="1" max="99" step="1" value="1"><span>架</span></label>
+        </div>
+        <div id="newFormPreview" class="form-preview">
+          <span id="newFormDesc">第1编队 · 第1架 J-15T</span>
+          <span id="newFormStatus" style="font-size:10px;opacity:.85;">可用</span>
+        </div>
+      </div>
+      <div class="field">
+        <div class="field-row"><span>出动起点</span></div>
+        <div id="newOriginBtns" class="seg-group">
+          <button class="seg-btn active" data-origin="deck">甲板点选</button>
+          <button class="seg-btn" data-origin="L1">L1 机库</button>
+          <button class="seg-btn" data-origin="L2">L2 机库</button>
+        </div>
+      </div>
+      <button id="btnConfirmAdd" class="btn success sm">确认加入并规划路径</button>
+    </div>
+
+    <div id="savePanel">
+      <div class="sec-title" style="color:#7dd3fc;">
+        <span>我的调度案例存档</span>
+        <button id="btnCloseSaves" class="btn sm" style="height:24px;padding:0 7px;">关闭</button>
+      </div>
+      <div class="save-row">
+        <input id="saveNameInput" class="text-input" type="text" placeholder="输入案例名称（如：双波次12机）" maxlength="32">
+        <button id="btnSaveCase" class="btn success sm">保存</button>
+      </div>
+      <div id="saveList" class="save-list"></div>
+      <div class="action-row">
+        <button id="btnExportJson" class="btn sm">导出 JSON</button>
+        <button id="btnImportJson" class="btn sm">导入 JSON</button>
+        <input id="importFileInput" type="file" accept=".json" style="display:none;">
+      </div>
+    </div>
+
+    <div id="craftTabs" class="craft-tabs"></div>
+
+    <div id="emptyCard" class="card" style="display:none; text-align:center; padding:14px 10px;">
+      <div style="font-size:12.5px; font-weight:700; color:#e2e8f0;">当前飞行甲板已清空</div>
+      <div style="font-size:11px; color:var(--muted); line-height:1.5;">点击右上角 <b>+ 添加飞机</b> 自由编排，或直接加载 <b>满编 16 机</b> 演示。</div>
+      <div class="action-row" style="margin-top:4px;">
+        <button id="btnEmptyAdd" class="btn primary sm">+ 添加飞机</button>
+        <button id="btnEmptyMass" class="btn success sm">满编 16 机</button>
+      </div>
+    </div>
+
+    <div id="craftCard" class="card">
+      <div class="sec-title">
+        <span id="selCraftHeader">S1-Z20-01 · 第1编队 第1架 Z-20J</span>
+        <span id="activePhaseTag" style="color:#7dd3fc">甲板待命</span>
+      </div>
+
+      <div id="loopBanner" class="loop-banner ok">
+        <span id="loopBannerMsg">已形成完整调度闭环</span>
+        <button id="btnAutoClose" class="btn success sm" style="display:none;">一键吸附补全闭环</button>
+      </div>
+
+      <div class="field">
+        <div class="field-row"><span>出动来源</span><span id="originDesc" class="field-val">甲板出动</span></div>
+        <div id="originBtns" class="seg-group">
+          <button class="seg-btn" data-origin="deck">甲板出动</button>
+          <button class="seg-btn" data-origin="L1">机库 L1</button>
+          <button class="seg-btn" data-origin="L2">机库 L2</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="field-row"><span>固定起飞站位</span><span id="stationDesc" class="field-val">C2</span></div>
+        <div id="stationBtns" class="seg-group"></div>
+      </div>
+
+      <div id="landStationField" class="field" style="display:none;">
+        <div class="field-row"><span>直升机降落点位</span><span id="landStationDesc" class="field-val">H4 舰尾</span></div>
+        <div id="landStationBtns" class="seg-group four"></div>
+      </div>
+
+      <div class="field">
+        <div class="field-row"><span>出动折线路径</span><span id="outEstVal" class="field-val">0.0s · 0m</span></div>
+        <div class="action-row three">
+          <button id="btnEditOut" class="btn sm">编辑出动路径</button>
+          <button id="btnUndoOut" class="btn sm">撤回点</button>
+          <button id="btnClearOut" class="btn sm">清空</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="field-row"><span>返航归位 / 异位停泊</span><span id="retEstVal" class="field-val">0.0s · 0m</span></div>
+        <div class="action-row three">
+          <button id="btnEditRet" class="btn sm">编辑返航路径</button>
+          <button id="btnUndoRet" class="btn sm">撤回点</button>
+          <button id="btnClearRet" class="btn sm">清空</button>
+        </div>
+        <div class="action-row" style="margin-top:4px;">
+          <button id="btnLockRetSpot" class="btn sm" title="将当前返航末点锁定为异位停机位（预警机/直升机及任意机型不干涉即可）">锁定末点为异位停机位</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="field-row">
+          <span>出动起始时间 (Delay)</span>
+          <span class="num-input-wrap">
+            <input id="delayInput" class="num-input" type="number" min="0" max="3600" step="0.5" value="0" aria-label="出动起始时间（秒）">
+            <span class="num-unit">s</span>
+          </span>
+        </div>
+        <input id="delaySlider" type="range" min="0" max="3600" step="0.5" value="0">
+      </div>
+
+      <div class="field">
+        <div class="field-row">
+          <span>空中任务时长 (Air)</span>
+          <span class="num-input-wrap">
+            <input id="airInput" class="num-input" type="number" min="10" max="3600" step="1" value="22" aria-label="空中任务时长（秒）">
+            <span class="num-unit">s</span>
+          </span>
+        </div>
+        <input id="airSlider" type="range" min="10" max="3600" step="1" value="22">
+      </div>
+
+      <div class="action-row">
+        <button id="btnRotateCCW" class="btn sm" title="逆时针旋转 10°">↺ 逆时针 10°</button>
+        <button id="btnRotateCW" class="btn sm" title="顺时针旋转 10°">↻ 顺时针 10°</button>
+      </div>
+      <div class="action-row">
+        <button id="btnFold" class="btn sm">折叠翼面</button>
+        <button id="btnDeleteCraft" class="btn danger sm">删除</button>
+      </div>
+    </div>
+
+    <div id="conflictCard" class="card" style="display:none; border-color:#7f1d1d; background:#1a0d12;">
+      <div class="sec-title" style="color:#f87171;"><span>检测到的调度冲突</span></div>
+      <div id="conflictList" class="conflict-list"></div>
+    </div>
+
+    <div class="hint-box" id="hintBox">
+      <b>手机操作提示：</b>在舰体之外的海面区域随时可单手拖动画面（含路径编辑中）；双指在舰体上平滑捏合缩放；点击「编辑路径」会自动收起面板。
+    </div>
+  </aside>
+
+  <!-- Collapsible Bottom Timeline & Gantt -->
+  <section id="timeline">
+    <div class="time-bar">
+      <div class="transport">
+        <button id="btnPlay" class="btn primary sm">▶ 播放</button>
+        <button id="btnStop" class="btn sm">⏮</button>
+        <button id="btnSpeed" class="btn sm">1.0×</button>
+        <span id="clockDisplay">00:00.0 / 10:43.2</span>
+      </div>
+      <button id="btnToggleGantt" class="btn sm">▲ 甘特图</button>
+    </div>
+    <div class="gantt-collapse-body">
+      <div class="phase-legend">
+        <span class="pl-item"><span class="pl-box" style="background:#eab308"></span>升出机库</span>
+        <span class="pl-item"><span class="pl-box" style="background:#38bdf8"></span>出动滑行</span>
+        <span class="pl-item"><span class="pl-box" style="background:#f97316"></span>就位展开</span>
+        <span class="pl-item"><span class="pl-box" style="background:#ef4444"></span>弹射/垂起</span>
+        <span class="pl-item"><span class="pl-box" style="background:#475569"></span>空中任务</span>
+        <span class="pl-item"><span class="pl-box" style="background:#22c55e"></span>阻拦/垂降</span>
+        <span class="pl-item"><span class="pl-box" style="background:#14b8a6"></span>停稳折翼</span>
+        <span class="pl-item"><span class="pl-box" style="background:#8b5cf6"></span>返航归位</span>
+        <span class="pl-item"><span class="pl-box" style="background:#d97706"></span>升降入库</span>
+      </div>
+      <div id="ganttWrap">
+        <canvas id="ganttCanvas"></canvas>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ============================================================================
+   * 1. MATH & GEOMETRY UTILITIES
+   * ========================================================================== */
+  const TAU = Math.PI * 2;
+  const RAD = Math.PI / 180;
+  const DEG = 180 / Math.PI;
+  const UNITS_PER_METER = 3.80; // 316m Fujian -> 1200u
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const smoothstep = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+  const dist = (a, b) => Math.hypot(b.x - a.x, b.y - a.y);
+  const angleOf = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
+  const normAngle = a => Math.atan2(Math.sin(a), Math.cos(a));
+  const lerpAngle = (a, b, t) => a + normAngle(b - a) * t;
+
+  function rngStream(seed) {
+    let s = seed >>> 0;
+    return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);
+  }
+
+  function pointInPoly(x, y, poly) {
+    let inside = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const [xi, yi] = poly[i], [xj, yj] = poly[j];
+      if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi)) {
+        inside = !inside;
+      }
+    }
+    return inside;
+  }
+
+  function obbOverlap(ax, ay, aa, aHalfL, aHalfW, bx, by, ba, bHalfL, bHalfW) {
+    const dx = bx - ax, dy = by - ay;
+    const maxR = Math.hypot(aHalfL, aHalfW) + Math.hypot(bHalfL, bHalfW);
+    if (dx * dx + dy * dy > maxR * maxR) return false;
+    const ca = Math.cos(aa), sa = Math.sin(aa);
+    const cb = Math.cos(ba), sb = Math.sin(ba);
+    const axes = [[ca, sa], [-sa, ca], [cb, sb], [-sb, cb]];
+    for (const [ux, uy] of axes) {
+      const projD = Math.abs(dx * ux + dy * uy);
+      const projA = aHalfL * Math.abs(ca * ux + sa * uy) + aHalfW * Math.abs(-sa * ux + ca * uy);
+      const projB = bHalfL * Math.abs(cb * ux + sb * uy) + bHalfW * Math.abs(-sb * ux + cb * uy);
+      if (projD >= projA + projB) return false;
+    }
+    return true;
+  }
+
+  /* ============================================================================
+   * 2. FUJIAN (CV-18) CARRIER DECK MODEL (316m x 78m -> 1200u x 308u)
+   * ========================================================================== */
+  const Deck = {
+    length: 1200,
+    centerY: 196,
+    outline: [
+      [0, 148], [52, 142], [68, 108], [86, 78], [140, 70], [380, 56], [640, 44], [852, 34], [918, 108],
+      [1055, 114], [1190, 122], [1200, 126], [1200, 254], [1190, 256], [1055, 258], [948, 266],
+      [848, 326], [822, 348], [102, 348], [82, 314], [66, 272], [18, 266]
+    ],
+    island: [[440, 310], [562, 310], [562, 348], [440, 348]],
+    elevators: {
+      L1: { id: 'L1', name: 'L1 后机库升降机', x: 192, y: 290, w: 88, h: 58, cx: 236, cy: 319, exit: { x: 236, y: 262 } },
+      L2: { id: 'L2', name: 'L2 前机库升降机', x: 632, y: 290, w: 88, h: 58, cx: 676, cy: 319, exit: { x: 676, y: 262 } }
+    },
+    runway: { x: 0, y: 208, angle: -0.145, halfW: 40, len: 910 },
+    runwayPoint(s) {
+      return {
+        x: this.runway.x + s * Math.cos(this.runway.angle),
+        y: this.runway.y + s * Math.sin(this.runway.angle),
+        a: this.runway.angle
+      };
+    },
+    stations: {
+      C1: { id: 'C1', kind: 'cat', label: '1# 舰艏左弹射', short: 'C1 舰艏左', trackX: 778, trackY: 158, x: 744, y: 158, a: 0, trackLen: 412 },
+      C2: { id: 'C2', kind: 'cat', label: '2# 舰艏右弹射', short: 'C2 舰艏右', trackX: 768, trackY: 226, x: 734, y: 227, a: -0.026, trackLen: 422 },
+      C3: { id: 'C3', kind: 'cat', label: '3# 舰舯长轨(预警机)', short: 'C3 舰舯长轨', trackX: 460, trackY: 74, x: 426, y: 75, a: -0.028, trackLen: 392 },
+      H1: { id: 'H1', kind: 'helo', label: 'H1 舰艏起降点', short: 'H1 舰艏', x: 1055, y: 190, a: 0 },
+      H2: { id: 'H2', kind: 'helo', label: 'H2 斜角前起降点', short: 'H2 斜角前', x: 765, y: 96, a: -0.145 },
+      H3: { id: 'H3', kind: 'helo', label: 'H3 斜角中起降点', short: 'H3 斜角中', x: 605, y: 120, a: -0.145 },
+      H4: { id: 'H4', kind: 'helo', label: 'H4 舰尾起降点', short: 'H4 舰尾', x: 148, y: 186, a: -0.145 }
+    }
+  };
+  Deck.landingTouch = Deck.runwayPoint(195);
+  Deck.landingRollout = Deck.runwayPoint(540);
+
+  /* ============================================================================
+   * 3. FOUR CARRIER AIRCRAFT SPECIFICATIONS
+   * ========================================================================== */
+  const AircraftSpec = {
+    J15: {
+      code: 'J-15T', name: '歼-15T 重型战斗机',
+      color: '#38bdf8', palette: ['#38bdf8'],
+      mode: 'cat', stations: ['C1', 'C2', 'C3'],
+      length: 70, span: 48, foldedSpan: 24, radius: 22, foldedRadius: 15,
+      taxiSpeed: 42, turnRate: 52 * RAD
+    },
+    J35: {
+      code: 'J-35', name: '歼-35 隐身战斗机',
+      color: '#a78bfa', palette: ['#a78bfa'],
+      mode: 'cat', stations: ['C1', 'C2', 'C3'],
+      length: 57, span: 39, foldedSpan: 25, radius: 19, foldedRadius: 14,
+      taxiSpeed: 44, turnRate: 55 * RAD
+    },
+    KJ600: {
+      code: 'KJ-600', name: '空警-600 舰载预警机',
+      color: '#f59e0b', palette: ['#f59e0b'],
+      mode: 'cat', stations: ['C3', 'C1', 'C2'],
+      length: 62, span: 80, foldedSpan: 31, radius: 30, foldedRadius: 18,
+      taxiSpeed: 35, turnRate: 38 * RAD
+    },
+    Z20: {
+      code: 'Z-20J', name: '直-20J 舰载直升机',
+      color: '#34d399', palette: ['#34d399'],
+      mode: 'helo', stations: ['H4', 'H3', 'H2', 'H1'],
+      length: 60, span: 54, foldedSpan: 17, radius: 22, foldedRadius: 14,
+      taxiSpeed: 34, turnRate: 60 * RAD
+    }
+  };
+
+  /* ============================================================================
+   * 4. PRESET FLEETS
+   * ========================================================================== */
+  function createDefaultFleet() {
+    return [{"id":"S1-J15-01","type":"J15","squadron":1,"slot":1,"color":"#38bdf8","origin":"deck","startPos":{"x":590,"y":256,"a":-0.17453292519943295},"startFold":true,"outWaypoints":[{"x":668,"y":234}],"station":"C2","retWaypoints":[{"x":575,"y":185},{"x":590,"y":235}],"returnTarget":"origin","delay":2,"airTime":32},{"id":"S1-J35-01","type":"J35","squadron":1,"slot":1,"color":"#a78bfa","origin":"L2","startPos":{"x":545,"y":245,"a":-0.2617993877991494},"startFold":true,"outWaypoints":[{"x":676,"y":178}],"station":"C1","retWaypoints":[{"x":676,"y":210}],"returnTarget":"L2","delay":14,"airTime":26},{"id":"S1-KJ600-01","type":"KJ600","squadron":1,"slot":1,"color":"#f59e0b","origin":"L1","startPos":{"x":345,"y":286,"a":-0.2617993877991494},"startFold":true,"outWaypoints":[{"x":256,"y":132},{"x":330,"y":80}],"station":"C3","retWaypoints":[{"x":500,"y":215},{"x":236,"y":248}],"returnTarget":"L1","delay":12,"airTime":38},{"id":"S1-Z20-01","type":"Z20","squadron":1,"slot":1,"color":"#34d399","origin":"deck","startPos":{"x":148,"y":296,"a":-0.7853981633974483},"startFold":true,"outWaypoints":[{"x":148,"y":240}],"station":"H4","retWaypoints":[{"x":148,"y":240}],"returnTarget":"origin","delay":0,"airTime":78}];
+  }
+
+  function createMassDeckFleet() {
+    return [{"id":"S1-Z20-01","type":"Z20","squadron":1,"slot":1,"color":"#34d399","origin":"deck","startPos":{"x":148,"y":186,"a":-0.145},"startFold":false,"outWaypoints":[],"station":"H4","retWaypoints":[{"x":128,"y":255}],"returnTarget":"spot","returnPos":{"x":122,"y":314,"a":-1.6580627893946132},"delay":0,"airTime":343},{"id":"S1-KJ600-01","type":"KJ600","squadron":1,"slot":1,"color":"#f59e0b","origin":"deck","startPos":{"x":426,"y":75,"a":-0.028},"startFold":false,"outWaypoints":[],"station":"C3","retWaypoints":[{"x":560,"y":195},{"x":500,"y":218},{"x":357,"y":218}],"returnTarget":"spot","returnPos":{"x":357,"y":314,"a":-1.6580627893946132},"delay":0.5,"airTime":331.5},{"id":"S1-J35-01","type":"J35","squadron":1,"slot":1,"color":"#a78bfa","origin":"deck","startPos":{"x":590,"y":314,"a":-1.6580627893946132},"startFold":true,"outWaypoints":[{"x":590,"y":244},{"x":668,"y":230}],"station":"C2","retWaypoints":[{"x":580,"y":215},{"x":588,"y":260}],"returnTarget":"origin","delay":1,"airTime":113.4},{"id":"S1-J35-02","type":"J35","squadron":1,"slot":2,"color":"#a78bfa","origin":"deck","startPos":{"x":746,"y":314,"a":-2.0943951023931953},"startFold":true,"outWaypoints":[{"x":696,"y":256},{"x":696,"y":160}],"station":"C1","retWaypoints":[{"x":585,"y":218},{"x":672,"y":268},{"x":724,"y":288}],"returnTarget":"origin","delay":13.5,"airTime":88.9},{"id":"S1-J15-01","type":"J15","squadron":1,"slot":1,"color":"#38bdf8","origin":"deck","startPos":{"x":828,"y":300,"a":-2.356194490192345},"startFold":true,"outWaypoints":[{"x":760,"y":270},{"x":692,"y":232}],"station":"C2","retWaypoints":[{"x":585,"y":218},{"x":672,"y":268},{"x":786,"y":276}],"returnTarget":"origin","delay":16,"airTime":75},{"id":"S1-J35-03","type":"J35","squadron":1,"slot":3,"color":"#a78bfa","origin":"deck","startPos":{"x":324,"y":78,"a":1.4311699866353502},"startFold":true,"outWaypoints":[{"x":332,"y":118},{"x":362,"y":80}],"station":"C3","retWaypoints":[{"x":575,"y":205},{"x":425,"y":222},{"x":332,"y":126}],"returnTarget":"origin","delay":8,"airTime":253.2},{"id":"S1-J15-02","type":"J15","squadron":1,"slot":2,"color":"#38bdf8","origin":"deck","startPos":{"x":260,"y":82,"a":1.4311699866353502},"startFold":true,"outWaypoints":[{"x":268,"y":122},{"x":362,"y":80}],"station":"C3","retWaypoints":[{"x":575,"y":205},{"x":425,"y":222},{"x":268,"y":130}],"returnTarget":"origin","delay":17,"airTime":216.6},{"id":"S1-J35-04","type":"J35","squadron":1,"slot":4,"color":"#a78bfa","origin":"deck","startPos":{"x":196,"y":86,"a":1.4311699866353502},"startFold":true,"outWaypoints":[{"x":204,"y":126},{"x":362,"y":80}],"station":"C3","retWaypoints":[{"x":575,"y":205},{"x":425,"y":222},{"x":204,"y":134}],"returnTarget":"origin","delay":26,"airTime":183.8},{"id":"S1-J15-03","type":"J15","squadron":1,"slot":3,"color":"#38bdf8","origin":"deck","startPos":{"x":132,"y":92,"a":1.4311699866353502},"startFold":true,"outWaypoints":[{"x":140,"y":132},{"x":362,"y":80}],"station":"C3","retWaypoints":[{"x":575,"y":205},{"x":425,"y":222},{"x":140,"y":140}],"returnTarget":"origin","delay":35,"airTime":146},{"id":"S1-J15-04","type":"J15","squadron":1,"slot":4,"color":"#38bdf8","origin":"deck","startPos":{"x":420,"y":314,"a":-1.6580627893946132},"startFold":true,"outWaypoints":[{"x":420,"y":242},{"x":672,"y":230}],"station":"C2","retWaypoints":[{"x":560,"y":195},{"x":500,"y":224},{"x":420,"y":234}],"returnTarget":"origin","delay":24,"airTime":279},{"id":"S1-J15-05","type":"J15","squadron":1,"slot":5,"color":"#38bdf8","origin":"deck","startPos":{"x":294,"y":314,"a":-1.6580627893946132},"startFold":true,"outWaypoints":[{"x":294,"y":242},{"x":600,"y":220},{"x":668,"y":160}],"station":"C1","retWaypoints":[{"x":560,"y":195},{"x":500,"y":224},{"x":294,"y":234}],"returnTarget":"origin","delay":25,"airTime":251.8},{"id":"S1-J35-05","type":"J35","squadron":1,"slot":5,"color":"#a78bfa","origin":"L2","startPos":{"x":676,"y":319,"a":-1.5707963267948966},"startFold":true,"outWaypoints":[{"x":676,"y":230}],"station":"C2","retWaypoints":[{"x":585,"y":215},{"x":676,"y":256}],"returnTarget":"L2","delay":38,"airTime":74.1},{"id":"S1-J15-06","type":"J15","squadron":1,"slot":6,"color":"#38bdf8","origin":"L1","startPos":{"x":236,"y":319,"a":-1.5707963267948966},"startFold":true,"outWaypoints":[{"x":596,"y":222},{"x":668,"y":160}],"station":"C1","retWaypoints":[{"x":560,"y":195},{"x":510,"y":236},{"x":236,"y":248}],"returnTarget":"L1","delay":29,"airTime":81.9},{"id":"S1-J35-06","type":"J35","squadron":1,"slot":6,"color":"#a78bfa","origin":"L2","startPos":{"x":676,"y":319,"a":-1.5707963267948966},"startFold":true,"outWaypoints":[{"x":676,"y":230}],"station":"C2","retWaypoints":[{"x":585,"y":215},{"x":676,"y":256}],"returnTarget":"L2","delay":55,"airTime":81.1},{"id":"S1-J15-07","type":"J15","squadron":1,"slot":7,"color":"#38bdf8","origin":"L1","startPos":{"x":236,"y":319,"a":-1.5707963267948966},"startFold":true,"outWaypoints":[{"x":255,"y":145},{"x":358,"y":82}],"station":"C3","retWaypoints":[{"x":560,"y":195},{"x":510,"y":236},{"x":236,"y":248}],"returnTarget":"L1","delay":46,"airTime":95.6},{"id":"S1-J15-08","type":"J15","squadron":1,"slot":8,"color":"#38bdf8","origin":"L2","startPos":{"x":676,"y":319,"a":-1.5707963267948966},"startFold":true,"outWaypoints":[{"x":676,"y":160}],"station":"C1","retWaypoints":[{"x":585,"y":215},{"x":676,"y":256}],"returnTarget":"L2","delay":72,"airTime":85.9}];
+  }
+
+  function createCyclic32Fleet() {
+    return [{"id":"S1-Z20-01","type":"Z20","squadron":1,"slot":1,"color":"#34d399","origin":"deck","startPos":{"x":148,"y":186,"a":-0.145},"startFold":false,"station":"H4","outWaypoints":[],"returnTarget":"spot","returnPos":{"x":108,"y":314,"a":-1.5707963267948966},"retWaypoints":[{"x":108,"y":252}],"delay":0,"airTime":148},{"id":"S1-KJ600-01","type":"KJ600","squadron":1,"slot":1,"color":"#f59e0b","origin":"deck","startPos":{"x":426,"y":75,"a":-0.028},"startFold":false,"station":"C3","outWaypoints":[],"returnTarget":"spot","returnPos":{"x":372,"y":314,"a":-1.5707963267948966},"retWaypoints":[{"x":560,"y":195},{"x":500,"y":222},{"x":372,"y":224}],"delay":0,"airTime":162},{"id":"S1-J35-01","type":"J35","squadron":1,"slot":1,"color":"#a78bfa","origin":"deck","startPos":{"x":652,"y":316,"a":-1.5707963267948966},"startFold":true,"station":"C2","outWaypoints":[{"x":652,"y":232}],"returnTarget":"L2","retWaypoints":[{"x":585,"y":215},{"x":676,"y":256}],"delay":0,"airTime":178.7},{"id":"S1-J35-02","type":"J35","squadron":1,"slot":2,"color":"#a78bfa","origin":"deck","startPos":{"x":688,"y":316,"a":-1.5707963267948966},"startFold":true,"station":"C1","outWaypoints":[{"x":688,"y":160}],"returnTarget":"L1","retWaypoints":[{"x":560,"y":195},{"x":420,"y":204},{"x":236,"y":248}],"delay":17,"airTime":171.5},{"id":"S1-J15-01","type":"J15","squadron":1,"slot":1,"color":"#38bdf8","origin":"deck","startPos":{"x":724,"y":316,"a":-1.5707963267948966},"startFold":true,"station":"C2","outWaypoints":[{"x":724,"y":230}],"returnTarget":"L2","retWaypoints":[{"x":585,"y":215},{"x":676,"y":256}],"delay":19.5,"airTime":192.5},{"id":"S1-J35-03","type":"J35","squadron":1,"slot":3,"color":"#a78bfa","origin":"deck","startPos":{"x":616,"y":316,"a":-1.5707963267948966},"startFold":true,"station":"C1","outWaypoints":[{"x":616,"y":162}],"returnTarget":"L1","retWaypoints":[{"x":560,"y":195},{"x":420,"y":204},{"x":236,"y":248}],"delay":4.5,"airTime":214.5},{"id":"S1-J15-02","type":"J15","squadron":1,"slot":2,"color":"#38bdf8","origin":"deck","startPos":{"x":352,"y":74,"a":1.5707963267948966},"startFold":true,"station":"C3","outWaypoints":[{"x":352,"y":156},{"x":384,"y":120},{"x":384,"y":78}],"returnTarget":"L2","retWaypoints":[{"x":585,"y":215},{"x":676,"y":256}],"delay":4,"airTime":233.7},{"id":"S1-J35-04","type":"J35","squadron":1,"slot":4,"color":"#a78bfa","origin":"deck","startPos":{"x":316,"y":76,"a":1.5707963267948966},"startFold":true,"station":"C3","outWaypoints":[{"x":316,"y":156},{"x":384,"y":78}],"returnTarget":"L1","retWaypoints":[{"x":560,"y":195},{"x":420,"y":204},{"x":236,"y":248}],"delay":16.5,"airTime":234},{"id":"S1-J15-03","type":"J15","squadron":1,"slot":3,"color":"#38bdf8","origin":"deck","startPos":{"x":280,"y":79,"a":1.5707963267948966},"startFold":true,"station":"C3","outWaypoints":[{"x":280,"y":159},{"x":384,"y":78}],"returnTarget":"L2","retWaypoints":[{"x":585,"y":215},{"x":676,"y":256}],"delay":26.5,"airTime":244.3},{"id":"S1-J15-04","type":"J15","squadron":1,"slot":4,"color":"#38bdf8","origin":"deck","startPos":{"x":418,"y":314,"a":-1.5707963267948966},"startFold":true,"station":"C2","outWaypoints":[{"x":418,"y":204},{"x":580,"y":204},{"x":672,"y":230}],"returnTarget":"L1","retWaypoints":[{"x":560,"y":195},{"x":420,"y":204},{"x":236,"y":248}],"delay":21,"airTime":257.4},{"id":"S1-J35-05","type":"J35","squadron":1,"slot":5,"color":"#a78bfa","origin":"deck","startPos":{"x":252,"y":314,"a":-1.5707963267948966},"startFold":true,"station":"C1","outWaypoints":[{"x":252,"y":204},{"x":590,"y":204},{"x":668,"y":160}],"returnTarget":"L2","retWaypoints":[{"x":585,"y":215},{"x":676,"y":256}],"delay":30,"airTime":267.4},{"id":"S1-J15-05","type":"J15","squadron":1,"slot":5,"color":"#38bdf8","origin":"deck","startPos":{"x":216,"y":314,"a":-1.5707963267948966},"startFold":true,"station":"C2","outWaypoints":[{"x":216,"y":204},{"x":580,"y":204},{"x":672,"y":230}],"returnTarget":"L1","retWaypoints":[{"x":560,"y":195},{"x":420,"y":204},{"x":236,"y":248}],"delay":51,"airTime":256.6},{"id":"S1-J35-06","type":"J35","squadron":1,"slot":6,"color":"#a78bfa","origin":"deck","startPos":{"x":58,"y":158,"a":0},"startFold":true,"station":"C3","outWaypoints":[{"x":136,"y":158},{"x":250,"y":146},{"x":384,"y":78}],"returnTarget":"L2","retWaypoints":[{"x":585,"y":215},{"x":676,"y":256}],"delay":35,"airTime":303.3},{"id":"S1-J15-06","type":"J15","squadron":1,"slot":6,"color":"#38bdf8","origin":"deck","startPos":{"x":58,"y":192,"a":0},"startFold":true,"station":"C1","outWaypoints":[{"x":136,"y":192},{"x":585,"y":204},{"x":668,"y":160}],"returnTarget":"L1","retWaypoints":[{"x":560,"y":195},{"x":420,"y":204},{"x":236,"y":248}],"delay":38.5,"airTime":302.9},{"id":"S1-J15-07","type":"J15","squadron":1,"slot":7,"color":"#38bdf8","origin":"deck","startPos":{"x":58,"y":226,"a":0},"startFold":true,"station":"C2","outWaypoints":[{"x":156,"y":226},{"x":420,"y":204},{"x":580,"y":204},{"x":672,"y":230}],"returnTarget":"L2","retWaypoints":[{"x":585,"y":215},{"x":676,"y":256}],"delay":42.5,"airTime":322.5},{"id":"S1-J15-08","type":"J15","squadron":1,"slot":8,"color":"#38bdf8","origin":"deck","startPos":{"x":64,"y":260,"a":0},"startFold":true,"station":"C3","outWaypoints":[{"x":108,"y":220},{"x":260,"y":170},{"x":384,"y":78}],"returnTarget":"L1","retWaypoints":[{"x":560,"y":195},{"x":420,"y":204},{"x":236,"y":248}],"delay":45.5,"airTime":335.3},{"id":"S2-J35-01","type":"J35","squadron":2,"slot":1,"color":"#a78bfa","origin":"deck","startPos":{"x":580,"y":316,"a":-1.5707963267948966},"startFold":true,"station":"C2","outWaypoints":[{"x":580,"y":234},{"x":672,"y":230}],"returnTarget":"origin","retWaypoints":[{"x":585,"y":222},{"x":580,"y":248}],"delay":71,"airTime":396},{"id":"S2-J35-02","type":"J35","squadron":2,"slot":2,"color":"#a78bfa","origin":"deck","startPos":{"x":786,"y":318,"a":-2.4},"startFold":true,"station":"C1","outWaypoints":[{"x":696,"y":280},{"x":696,"y":160}],"returnTarget":"origin","retWaypoints":[{"x":585,"y":222},{"x":676,"y":282},{"x":742,"y":302}],"delay":125,"airTime":328.7},{"id":"S2-J15-01","type":"J15","squadron":2,"slot":1,"color":"#38bdf8","origin":"deck","startPos":{"x":852,"y":298,"a":-2.45},"startFold":true,"station":"C2","outWaypoints":[{"x":774,"y":266},{"x":696,"y":230}],"returnTarget":"origin","retWaypoints":[{"x":585,"y":222},{"x":676,"y":282},{"x":786,"y":288}],"delay":131.5,"airTime":312.2},{"id":"S2-J15-02","type":"J15","squadron":2,"slot":2,"color":"#38bdf8","origin":"deck","startPos":{"x":500,"y":250,"a":0},"startFold":true,"station":"C1","outWaypoints":[{"x":585,"y":250},{"x":668,"y":160}],"returnTarget":"origin","retWaypoints":[{"x":560,"y":200},{"x":418,"y":215},{"x":418,"y":250}],"delay":78.5,"airTime":346},{"id":"S2-J15-03","type":"J15","squadron":2,"slot":3,"color":"#38bdf8","origin":"deck","startPos":{"x":500,"y":288,"a":0},"startFold":true,"station":"C2","outWaypoints":[{"x":585,"y":288},{"x":672,"y":230}],"returnTarget":"origin","retWaypoints":[{"x":560,"y":200},{"x":452,"y":215},{"x":452,"y":288}],"delay":103.5,"airTime":305.3},{"id":"S2-J35-03","type":"J35","squadron":2,"slot":3,"color":"#a78bfa","origin":"deck","startPos":{"x":244,"y":82,"a":1.5707963267948966},"startFold":true,"station":"C3","outWaypoints":[{"x":244,"y":162},{"x":384,"y":78}],"returnTarget":"spot","returnPos":{"x":339,"y":75,"a":1.5707963267948966},"retWaypoints":[{"x":575,"y":196},{"x":425,"y":202},{"x":339,"y":148}],"delay":65,"airTime":512.8},{"id":"S2-J15-04","type":"J15","squadron":2,"slot":4,"color":"#38bdf8","origin":"deck","startPos":{"x":208,"y":85,"a":1.5707963267948966},"startFold":true,"station":"C3","outWaypoints":[{"x":208,"y":165},{"x":384,"y":78}],"returnTarget":"spot","returnPos":{"x":278,"y":79,"a":1.5707963267948966},"retWaypoints":[{"x":575,"y":196},{"x":425,"y":202},{"x":278,"y":148}],"delay":75,"airTime":474.7},{"id":"S2-J35-04","type":"J35","squadron":2,"slot":4,"color":"#a78bfa","origin":"deck","startPos":{"x":172,"y":88,"a":1.5707963267948966},"startFold":true,"station":"C3","outWaypoints":[{"x":172,"y":168},{"x":384,"y":78}],"returnTarget":"spot","returnPos":{"x":217,"y":83,"a":1.5707963267948966},"retWaypoints":[{"x":575,"y":196},{"x":425,"y":202},{"x":217,"y":148}],"delay":86,"airTime":440.5},{"id":"S2-J15-05","type":"J15","squadron":2,"slot":5,"color":"#38bdf8","origin":"deck","startPos":{"x":136,"y":92,"a":1.5707963267948966},"startFold":true,"station":"C3","outWaypoints":[{"x":136,"y":182},{"x":384,"y":78}],"returnTarget":"spot","returnPos":{"x":156,"y":88,"a":1.5707963267948966},"retWaypoints":[{"x":575,"y":196},{"x":425,"y":202},{"x":156,"y":148}],"delay":96,"airTime":403.9},{"id":"S2-J15-06","type":"J15","squadron":2,"slot":6,"color":"#38bdf8","origin":"deck","startPos":{"x":100,"y":96,"a":1.5707963267948966},"startFold":true,"station":"C3","outWaypoints":[{"x":100,"y":176},{"x":384,"y":78}],"returnTarget":"spot","returnPos":{"x":94,"y":96,"a":1.5707963267948966},"retWaypoints":[{"x":575,"y":196},{"x":425,"y":202},{"x":94,"y":148}],"delay":107,"airTime":365.5},{"id":"S2-J35-05","type":"J35","squadron":2,"slot":5,"color":"#a78bfa","origin":"deck","startPos":{"x":324,"y":314,"a":-1.5707963267948966},"startFold":true,"station":"C1","outWaypoints":[{"x":324,"y":204},{"x":590,"y":204},{"x":668,"y":160}],"returnTarget":"spot","returnPos":{"x":676,"y":314,"a":-1.5707963267948966},"retWaypoints":[{"x":585,"y":218},{"x":676,"y":248}],"delay":81.5,"airTime":582.5},{"id":"S2-J15-07","type":"J15","squadron":2,"slot":7,"color":"#38bdf8","origin":"deck","startPos":{"x":288,"y":314,"a":-1.5707963267948966},"startFold":true,"station":"C2","outWaypoints":[{"x":288,"y":204},{"x":580,"y":204},{"x":672,"y":230}],"returnTarget":"spot","returnPos":{"x":300,"y":314,"a":-1.5707963267948966},"retWaypoints":[{"x":560,"y":195},{"x":420,"y":205},{"x":300,"y":234}],"delay":85.5,"airTime":556.8},{"id":"S2-J35-06","type":"J35","squadron":2,"slot":6,"color":"#a78bfa","origin":"deck","startPos":{"x":180,"y":314,"a":-1.5707963267948966},"startFold":true,"station":"C1","outWaypoints":[{"x":180,"y":204},{"x":590,"y":204},{"x":668,"y":160}],"returnTarget":"spot","returnPos":{"x":236,"y":314,"a":-1.5707963267948966},"retWaypoints":[{"x":560,"y":195},{"x":420,"y":205},{"x":236,"y":234}],"delay":89,"airTime":529.7},{"id":"S2-J15-08","type":"J15","squadron":2,"slot":8,"color":"#38bdf8","origin":"deck","startPos":{"x":144,"y":314,"a":-1.5707963267948966},"startFold":true,"station":"C2","outWaypoints":[{"x":144,"y":204},{"x":580,"y":204},{"x":672,"y":230}],"returnTarget":"spot","returnPos":{"x":174,"y":314,"a":-1.5707963267948966},"retWaypoints":[{"x":560,"y":195},{"x":420,"y":205},{"x":174,"y":234}],"delay":101.5,"airTime":491.4},{"id":"S2-Z20-01","type":"Z20","squadron":2,"slot":1,"color":"#34d399","origin":"deck","startPos":{"x":108,"y":314,"a":-1.5707963267948966},"startFold":true,"station":"H4","outWaypoints":[{"x":108,"y":248}],"returnTarget":"spot","returnPos":{"x":148,"y":186,"a":-0.145},"retWaypoints":[],"delay":132,"airTime":563.5},{"id":"S2-KJ600-01","type":"KJ600","squadron":2,"slot":1,"color":"#f59e0b","origin":"deck","startPos":{"x":372,"y":314,"a":-1.5707963267948966},"startFold":true,"station":"C3","outWaypoints":[{"x":372,"y":238},{"x":372,"y":120},{"x":382,"y":78}],"returnTarget":"spot","returnPos":{"x":426,"y":75,"a":-0.028},"retWaypoints":[{"x":560,"y":186},{"x":430,"y":198},{"x":404,"y":132},{"x":404,"y":76}],"delay":132,"airTime":547.6}];
+  }
+
+  function buildPolylineMotion(points, startAngle, endAngle, speed, turnRate) {
+    const steps = [];
+    let t = 0;
+    let curA = startAngle;
+    let totalDistU = 0;
+    let totalTurnRad = 0;
+
+    for (let i = 0; i < points.length - 1; i++) {
+      const A = points[i], B = points[i + 1];
+      const d = dist(A, B);
+      if (d < 0.8) continue;
+      const segA = angleOf(A, B);
+      const delta = normAngle(segA - curA);
+      if (Math.abs(delta) > 2 * RAD) {
+        const dur = Math.abs(delta) / turnRate;
+        steps.push({ kind: 'turn', x: A.x, y: A.y, a0: curA, a1: segA, startT: t, endT: t + dur, dur, deltaDeg: Math.abs(delta) * DEG });
+        t += dur;
+        totalTurnRad += Math.abs(delta);
+        curA = segA;
+      }
+      const moveDur = d / speed;
+      steps.push({ kind: 'move', x0: A.x, y0: A.y, x1: B.x, y1: B.y, a: segA, startT: t, endT: t + moveDur, dur: moveDur, distU: d });
+      t += moveDur;
+      totalDistU += d;
+    }
+
+    if (endAngle != null && points.length >= 1) {
+      const last = points[points.length - 1];
+      const delta = normAngle(endAngle - curA);
+      if (Math.abs(delta) > 2 * RAD) {
+        const dur = Math.abs(delta) / turnRate;
+        steps.push({ kind: 'turn', x: last.x, y: last.y, a0: curA, a1: endAngle, startT: t, endT: t + dur, dur, deltaDeg: Math.abs(delta) * DEG });
+        t += dur;
+        totalTurnRad += Math.abs(delta);
+        curA = endAngle;
+      }
+    }
+
+    return {
+      points,
+      steps,
+      totalTime: t,
+      totalDistU,
+      totalDistM: totalDistU / UNITS_PER_METER,
+      totalTurnDeg: totalTurnRad * DEG,
+      endAngle: curA
+    };
+  }
+
+  function samplePolylineMotion(motion, localT) {
+    if (motion.steps.length === 0) {
+      const p = motion.points[0] || { x: 0, y: 0 };
+      return { x: p.x, y: p.y, a: motion.endAngle || 0 };
+    }
+    if (localT <= 0) {
+      const s0 = motion.steps[0];
+      return s0.kind === 'turn' ? { x: s0.x, y: s0.y, a: s0.a0 } : { x: s0.x0, y: s0.y0, a: s0.a };
+    }
+    for (const s of motion.steps) {
+      if (localT <= s.endT) {
+        const u = s.dur > 0 ? clamp((localT - s.startT) / s.dur, 0, 1) : 1;
+        if (s.kind === 'turn') {
+          return { x: s.x, y: s.y, a: lerpAngle(s.a0, s.a1, smoothstep(u)) };
+        }
+        return { x: lerp(s.x0, s.x1, u), y: lerp(s.y0, s.y1, u), a: s.a };
+      }
+    }
+    const last = motion.points[motion.points.length - 1];
+    return { x: last.x, y: last.y, a: motion.endAngle };
+  }
+
+  function compileAircraftPlan(ac) {
+    const spec = AircraftSpec[ac.type];
+    const fromHangar = ac.origin === 'L1' || ac.origin === 'L2';
+    const startElev = fromHangar ? Deck.elevators[ac.origin] : null;
+    const st = ac.station ? Deck.stations[ac.station] : null;
+
+    const startPt = fromHangar
+      ? { x: startElev.cx, y: startElev.cy, a: -90 * RAD }
+      : { x: ac.startPos.x, y: ac.startPos.y, a: ac.startPos.a };
+
+    const outNodes = fromHangar
+      ? [startPt, { x: startElev.exit.x, y: startElev.exit.y }, ...ac.outWaypoints]
+      : [startPt, ...ac.outWaypoints];
+    if (st) outNodes.push({ x: st.x, y: st.y });
+
+    const outMotion = buildPolylineMotion(outNodes, startPt.a, st ? st.a : null, spec.taxiSpeed, spec.turnRate);
+
+    const landSt = (spec.mode === 'helo' && st)
+      ? (Deck.stations[ac.landStation] || st)
+      : null;
+    const landEndPt = !st ? null : (spec.mode === 'helo'
+      ? { x: landSt.x, y: landSt.y, a: landSt.a }
+      : { x: Deck.landingRollout.x, y: Deck.landingRollout.y, a: Deck.landingRollout.a });
+
+    let retElev = null;
+    let retEndPt = null;
+    let returnClosed = false;
+    if (st) {
+      if (ac.returnTarget === 'L1' || ac.returnTarget === 'L2') {
+        retElev = Deck.elevators[ac.returnTarget];
+        retEndPt = { x: retElev.cx, y: retElev.cy, a: 90 * RAD };
+        returnClosed = true;
+      } else if (!fromHangar && ac.returnTarget === 'origin') {
+        retEndPt = { x: ac.startPos.x, y: ac.startPos.y, a: ac.startPos.a };
+        returnClosed = true;
+      } else if (ac.returnTarget === 'spot' && ac.returnPos) {
+        retEndPt = { x: ac.returnPos.x, y: ac.returnPos.y, a: ac.returnPos.a };
+        returnClosed = true;
+      }
+    }
+
+    let retMotion = null;
+    if (landEndPt) {
+      const retNodes = [landEndPt, ...ac.retWaypoints];
+      if (retElev) {
+        retNodes.push({ x: retElev.exit.x, y: retElev.exit.y }, { x: retElev.cx, y: retElev.cy });
+      } else if (retEndPt) {
+        retNodes.push({ x: retEndPt.x, y: retEndPt.y });
+      }
+      retMotion = buildPolylineMotion(retNodes, landEndPt.a, retEndPt ? retEndPt.a : null, spec.taxiSpeed, spec.turnRate);
+    }
+
+    const isClosed = Boolean(st && returnClosed);
+    let loopMessage = ac.returnTarget === 'spot'
+      ? '已规划异位甲板停泊'
+      : '已形成完整调度闭环';
+    if (!st) {
+      loopMessage = `尚未完成：出动路径未连接固定起飞位 (${spec.stations.join('/')})`;
+    } else if (!returnClosed) {
+      loopMessage = fromHangar
+        ? '尚未完成：返航路径未接回 L1/L2 入库或锁定异位停机位'
+        : '尚未完成：返航路径未回原位、进 L1/L2 或锁定异位停机位';
+    }
+
+    let t = ac.delay;
+    const segments = [];
+    const pushSeg = (key, label, dur, color) => {
+      if (dur <= 0) return;
+      segments.push({ key, label, start: t, end: t + dur, color });
+      t += dur;
+    };
+
+    const tStart = t;
+    if (fromHangar) pushSeg('lift', '升出机库', 15.0, '#eab308');
+    if (outMotion.totalTime > 0.05) pushSeg('taxi', '出动滑行', outMotion.totalTime, '#38bdf8');
+
+    if (st) {
+      const readyAtStation = !fromHangar && !ac.startFold && outMotion.totalTime < 0.05;
+      pushSeg('align', spec.mode === 'helo' ? '旋翼开车' : (readyAtStation ? '弹射就位' : '就位展开'), readyAtStation ? 2.0 : 3.0, '#f97316');
+      pushSeg('launch', spec.mode === 'helo' ? '垂直起飞' : '电磁弹射', 4.0, '#ef4444');
+      pushSeg('air', '空中任务', ac.airTime, '#475569');
+      pushSeg('land', spec.mode === 'helo' ? '垂直降落' : '阻拦降落', 5.0, '#22c55e');
+      pushSeg('fold', spec.mode === 'helo' ? '停稳折桨' : '停稳折翼', 2.5, '#14b8a6');
+      if (retMotion && retMotion.totalTime > 0.05) {
+        pushSeg('park', '返航归位', retMotion.totalTime, '#8b5cf6');
+      }
+      if (retElev) {
+        pushSeg('lower', '升降入库', 15.0, '#d97706');
+      }
+    }
+
+    return {
+      ac, spec, st, fromHangar, startElev, retElev,
+      outMotion, retMotion, landSt, landEndPt, retEndPt,
+      isClosed, returnClosed, loopMessage,
+      segments, tStart, tEnd: t
+    };
+  }
+
+  function evaluatePose(plan, time) {
+    const { ac, spec, st, fromHangar, startElev, retElev, outMotion, retMotion, landEndPt, retEndPt, segments } = plan;
+    const startFold = fromHangar ? 1 : (ac.startFold ? 1 : 0);
+
+    if (time < plan.tStart) {
+      if (fromHangar) {
+        return {
+          visible: false, phase: 'hangar', phaseLabel: '机库待命',
+          x: startElev.cx, y: startElev.cy, a: -90 * RAD, fold: 1, lift: 0, spin: 0, elevDepth: 0
+        };
+      }
+      return {
+        visible: true, phase: 'idle', phaseLabel: '甲板待命',
+        x: ac.startPos.x, y: ac.startPos.y, a: ac.startPos.a,
+        fold: startFold, lift: 0, spin: 0, elevDepth: 0
+      };
+    }
+
+    for (const seg of segments) {
+      if (time >= seg.start && time < seg.end) {
+        const localT = time - seg.start;
+        const u = clamp(localT / (seg.end - seg.start), 0, 1);
+
+        if (seg.key === 'lift') {
+          let depth, opacity;
+          if (u < 0.46) {
+            depth = smoothstep(u / 0.46);
+            opacity = 0;
+          } else if (u < 0.54) {
+            depth = 1;
+            opacity = smoothstep((u - 0.46) / 0.08);
+          } else {
+            depth = 1 - smoothstep((u - 0.54) / 0.46);
+            opacity = 1;
+          }
+          return {
+            visible: opacity > 0.01, phase: 'lift', phaseLabel: `${startElev.id} 升出机库`,
+            x: startElev.cx, y: startElev.cy, a: -90 * RAD,
+            fold: 1, lift: -depth * 0.45, spin: 0, elevDepth: depth, elevId: startElev.id,
+            opacity
+          };
+        }
+
+        if (seg.key === 'taxi') {
+          const p = samplePolylineMotion(outMotion, localT);
+          return {
+            visible: true, phase: 'taxi', phaseLabel: '出动滑行',
+            x: p.x, y: p.y, a: p.a, fold: startFold, lift: 0,
+            spin: ac.type === 'KJ600' ? u * 0.35 : 0, elevDepth: 0
+          };
+        }
+
+        if (seg.key === 'align') {
+          const fold = lerp(startFold, 0, smoothstep(u / 0.65));
+          const spin = spec.mode === 'helo' ? smoothstep((u - 0.35) / 0.65) : (ac.type === 'KJ600' ? 0.35 + 0.65 * u : 0);
+          return {
+            visible: true, phase: 'align', phaseLabel: seg.label,
+            x: st.x, y: st.y, a: st.a, fold, lift: 0, spin,
+            jbdUp: st.kind === 'cat', jbdStation: st.id, elevDepth: 0
+          };
+        }
+
+        if (seg.key === 'launch') {
+          if (spec.mode === 'helo') {
+            const hoverLift = smoothstep(u / 0.55);
+            const drift = smoothstep((u - 0.45) / 0.55);
+            const x = st.x + drift * 90 * Math.cos(st.a - 0.42);
+            const y = st.y + drift * 90 * Math.sin(st.a - 0.42);
+            return {
+              visible: true, phase: 'launch', phaseLabel: '垂直起飞',
+              x, y, a: st.a - drift * 0.28, fold: 0,
+              lift: hoverLift * 0.48 + drift * 0.42, spin: 1, wash: 1 - drift * 0.72,
+              opacity: 1
+            };
+          }
+          const trackFrac = 0.76;
+          let d;
+          if (u <= trackFrac) {
+            const q = u / trackFrac;
+            d = q * q * st.trackLen;
+          } else {
+            const q = (u - trackFrac) / (1 - trackFrac);
+            d = st.trackLen + q * 125;
+          }
+          const x = st.x + Math.cos(st.a) * d;
+          const y = st.y + Math.sin(st.a) * d;
+          const lift = d > st.trackLen * 0.9 ? smoothstep((d - st.trackLen * 0.9) / 170) * 0.52 : 0;
+          return {
+            visible: true, phase: 'launch', phaseLabel: '电磁弹射起飞',
+            x, y, a: st.a, fold: 0, lift, spin: ac.type === 'KJ600' ? 1 : 0,
+            afterburner: ac.type === 'J15' || ac.type === 'J35',
+            jbdUp: u < 0.62, jbdStation: st.id,
+            opacity: 1
+          };
+        }
+
+        if (seg.key === 'air') {
+          const segDur = seg.end - seg.start;
+          const climbDur = Math.min(segDur * 0.55, spec.mode === 'helo' ? 5.2 : 6.0);
+          if (localT < climbDur) {
+            const c = clamp(localT / climbDur, 0, 1);
+            const fade = 1 - smoothstep((c - 0.16) / 0.84);
+            if (spec.mode === 'helo') {
+              const travel = 90 + (1 - Math.pow(1 - c, 1.4)) * 240;
+              const ang = st.a - 0.42;
+              return {
+                visible: fade > 0.01, phase: 'air', phaseLabel: '离舰爬升',
+                x: st.x + Math.cos(ang) * travel,
+                y: st.y + Math.sin(ang) * travel,
+                a: st.a - 0.28 - c * 0.14, fold: 0,
+                lift: 0.90 + smoothstep(c) * 1.95, spin: 1, wash: Math.max(0, (1 - c * 2.2) * 0.28),
+                opacity: fade
+              };
+            }
+            const travel = st.trackLen + 125 + (1 - Math.pow(1 - c, 1.35)) * 460;
+            return {
+              visible: fade > 0.01, phase: 'air', phaseLabel: '离舰爬升',
+              x: st.x + Math.cos(st.a) * travel,
+              y: st.y + Math.sin(st.a) * travel,
+              a: st.a, fold: 0,
+              lift: 0.52 + smoothstep(c) * 2.35, spin: ac.type === 'KJ600' ? 1 : 0,
+              afterburner: (ac.type === 'J15' || ac.type === 'J35') && c < 0.55,
+              opacity: fade
+            };
+          }
+          return { visible: false, phase: 'air', phaseLabel: '空中执行任务', x: 1320, y: -80, a: 0, fold: 0, lift: 2.8, spin: 1 };
+        }
+
+        if (seg.key === 'land') {
+          if (spec.mode === 'helo') {
+            const approach = 1 - smoothstep(u / 0.65);
+            const descend = 1 - smoothstep((u - 0.25) / 0.75);
+            return {
+              visible: u > 0.04, phase: 'land', phaseLabel: '垂直降落',
+              x: landEndPt.x - approach * 150, y: landEndPt.y - approach * 95, a: landEndPt.a, fold: 0,
+              lift: descend * 1.1, spin: 1, wash: (1 - approach) * 0.9,
+              opacity: u < 0.18 ? u / 0.18 : 1
+            };
+          }
+          const approachFrac = 0.26;
+          if (u < approachFrac) {
+            const q = u / approachFrac;
+            const p = Deck.runwayPoint(lerp(-120, 195, q));
+            return {
+              visible: u > 0.03, phase: 'land', phaseLabel: '进近着舰',
+              x: p.x, y: p.y, a: p.a, fold: 0, lift: (1 - q) * 0.95,
+              spin: ac.type === 'KJ600' ? 1 : 0, opacity: u < 0.12 ? u / 0.12 : 1
+            };
+          }
+          const q = (u - approachFrac) / (1 - approachFrac);
+          const eased = 1 - Math.pow(1 - q, 2.2);
+          const p = Deck.runwayPoint(lerp(195, 540, eased));
+          return {
+            visible: true, phase: 'land', phaseLabel: '阻拦滑跑',
+            x: p.x, y: p.y, a: p.a, fold: 0, lift: 0,
+            spin: ac.type === 'KJ600' ? 1 - q * 0.4 : 0
+          };
+        }
+
+        if (seg.key === 'fold') {
+          return {
+            visible: true, phase: 'fold', phaseLabel: seg.label,
+            x: landEndPt.x, y: landEndPt.y, a: landEndPt.a,
+            fold: smoothstep(u), lift: 0,
+            spin: spec.mode === 'helo' ? Math.max(0, 1 - u * 2.5) : (ac.type === 'KJ600' ? Math.max(0, 0.5 - u) : 0)
+          };
+        }
+
+        if (seg.key === 'park') {
+          const p = samplePolylineMotion(retMotion, localT);
+          return { visible: true, phase: 'park', phaseLabel: '返航归位', x: p.x, y: p.y, a: p.a, fold: 1, lift: 0, spin: 0 };
+        }
+
+        if (seg.key === 'lower') {
+          let depth, opacity;
+          if (u < 0.46) {
+            depth = smoothstep(u / 0.46);
+            opacity = 1;
+          } else if (u < 0.54) {
+            depth = 1;
+            opacity = 1 - smoothstep((u - 0.46) / 0.08);
+          } else {
+            depth = 1 - smoothstep((u - 0.54) / 0.46);
+            opacity = 0;
+          }
+          return {
+            visible: opacity > 0.01, phase: 'lower', phaseLabel: `${retElev.id} 升降入库`,
+            x: retElev.cx, y: retElev.cy, a: 90 * RAD,
+            fold: 1, lift: -depth * 0.45, spin: 0, elevDepth: depth, elevId: retElev.id,
+            opacity
+          };
+        }
+      }
+    }
+
+    if (!st) {
+      const p = samplePolylineMotion(outMotion, outMotion.totalTime);
+      return { visible: true, phase: 'incomplete', phaseLabel: '未闭环停驻', x: p.x, y: p.y, a: p.a, fold: startFold, lift: 0, spin: 0 };
+    }
+    if (retElev) {
+      return { visible: false, phase: 'done', phaseLabel: '已入库闭环', x: retElev.cx, y: retElev.cy, a: 90 * RAD, fold: 1, lift: 0, spin: 0 };
+    }
+    if (retEndPt) {
+      return { visible: true, phase: 'done', phaseLabel: ac.returnTarget === 'spot' ? '异位安全停稳' : '原位闭环停稳', x: retEndPt.x, y: retEndPt.y, a: retEndPt.a, fold: 1, lift: 0, spin: 0 };
+    }
+    const p = retMotion ? samplePolylineMotion(retMotion, retMotion.totalTime) : landEndPt;
+    return { visible: true, phase: 'incomplete', phaseLabel: '返航未闭环', x: p.x, y: p.y, a: p.a, fold: 1, lift: 0, spin: 0 };
+  }
+
+  function analyzeSchedule(fleet) {
+    const plans = fleet.map(compileAircraftPlan);
+    const duration = Math.max(45, ...plans.map(p => p.tEnd));
+    const conflicts = [];
+    const seen = new Set();
+    const record = (key, t, msg, x, y) => {
+      if (seen.has(key)) return;
+      seen.add(key);
+      conflicts.push({ t, msg, x, y });
+    };
+
+    const elevOps = [];
+    plans.forEach((p, idx) => {
+      for (const seg of p.segments) {
+        if (seg.key === 'lift' && p.startElev) elevOps.push({ idx, code: p.ac.id, elevId: p.startElev.id, elev: p.startElev, start: seg.start, end: seg.end });
+        if (seg.key === 'lower' && p.retElev) elevOps.push({ idx, code: p.ac.id, elevId: p.retElev.id, elev: p.retElev, start: seg.start, end: seg.end });
+      }
+    });
+    for (let i = 0; i < elevOps.length; i++) {
+      for (let j = i + 1; j < elevOps.length; j++) {
+        const a = elevOps[i], b = elevOps[j];
+        if (a.idx !== b.idx && a.elevId === b.elevId && a.start < b.end && b.start < a.end) {
+          const t = Math.max(a.start, b.start);
+          record(`elev-${a.idx}-${b.idx}-${a.elevId}`, t, `${a.code} 与 ${b.code} 同时占用 ${a.elevId} 升降机 (${t.toFixed(1)}s)`, a.elev.cx, a.elev.cy);
+        }
+      }
+    }
+
+    const rawWins = [[0, Math.min(duration, 2)]];
+    plans.forEach(p => {
+      for (const seg of p.segments) {
+        if (seg.key !== 'air') rawWins.push([Math.max(0, seg.start - 0.4), Math.min(duration, seg.end + 0.4)]);
+      }
+    });
+    rawWins.sort((a, b) => a[0] - b[0]);
+    const wins = [];
+    for (const w of rawWins) {
+      if (!wins.length || w[0] > wins[wins.length - 1][1]) wins.push([w[0], w[1]]);
+      else wins[wins.length - 1][1] = Math.max(wins[wins.length - 1][1], w[1]);
+    }
+    const sampleTimes = [];
+    const SAMPLE_DT = 0.2;
+    const seenT = new Set();
+    for (const [w0, w1] of wins) {
+      const k0 = Math.floor(w0 / SAMPLE_DT);
+      const k1 = Math.ceil(w1 / SAMPLE_DT);
+      for (let k = k0; k <= k1; k++) {
+        const t = Math.min(duration, Math.round(k * SAMPLE_DT * 1000) / 1000);
+        if (!seenT.has(t)) { seenT.add(t); sampleTimes.push(t); }
+      }
+    }
+    const catList = [Deck.stations.C1, Deck.stations.C2, Deck.stations.C3];
+    const rwMid = Deck.runwayPoint(300);
+    for (const t of sampleTimes) {
+      const poses = plans.map(p => evaluatePose(p, t));
+      const boxes = poses.map((p, i) => {
+        const spec = plans[i].spec;
+        const moving = p.phase === 'taxi' || p.phase === 'park';
+        const pad = moving ? 6.5 : 2.5;
+        const catPad = moving ? 4.5 : 1.5;
+        return {
+          halfL: spec.length * 0.50 + pad,
+          halfW: lerp(spec.span, spec.foldedSpan, p.fold) * 0.50 + pad,
+          catHalfL: spec.length * 0.50 + catPad,
+          catHalfW: lerp(spec.span, spec.foldedSpan, p.fold) * 0.50 + catPad,
+          moving
+        };
+      });
+
+      for (let i = 0; i < plans.length; i++) {
+        const p = poses[i], bA = boxes[i], spec = plans[i].spec, id = plans[i].ac.id;
+        if (!p.visible || p.lift > 0.15 || p.phase === 'lift' || p.phase === 'lower') continue;
+        if (p.phase !== 'launch' && p.phase !== 'land') {
+          if (!pointInPoly(p.x, p.y, Deck.outline)) {
+            record(`out-${i}`, t, `${id} 超出甲板边界 (${t.toFixed(1)}s)`, p.x, p.y);
+          }
+          if (pointInPoly(p.x, p.y, Deck.island)) {
+            record(`isl-${i}`, t, `${id} 与舰岛碰撞 (${t.toFixed(1)}s)`, p.x, p.y);
+          }
+        }
+        if (p.phase === 'taxi' || p.phase === 'park') {
+          for (const cat of catList) {
+            const isOwnTaxi = p.phase === 'taxi' && plans[i].st && plans[i].st.id === cat.id;
+            const isParkOnCat = p.phase === 'park' && plans[i].ac.returnTarget === 'spot' && plans[i].ac.returnPos && dist(plans[i].ac.returnPos, cat) < 8;
+            const railStart = (isOwnTaxi || isParkOnCat) ? 58 : 22;
+            const midDist = railStart + (cat.trackLen - railStart) * 0.5;
+            const cx = cat.x + Math.cos(cat.a) * midDist;
+            const cy = cat.y + Math.sin(cat.a) * midDist;
+            const halfLen = (cat.trackLen - railStart) * 0.5;
+            if (obbOverlap(p.x, p.y, p.a, bA.catHalfL, bA.catHalfW, cx, cy, cat.a, halfLen, 15)) {
+              record(`catpath-${i}-${cat.id}`, t, `${id} 航路违规穿越 ${cat.id} 弹射净空区 (${t.toFixed(1)}s)`, p.x, p.y);
+            }
+          }
+        }
+        if ((p.phase === 'launch' || p.phase === 'align') && plans[i].st && plans[i].st.kind === 'cat') {
+          const st = plans[i].st;
+          const zoneStart = -52, zoneEnd = st.trackLen + 20;
+          const midDist = (zoneStart + zoneEnd) * 0.5;
+          const zx = st.x + Math.cos(st.a) * midDist;
+          const zy = st.y + Math.sin(st.a) * midDist;
+          const zHalfL = (zoneEnd - zoneStart) * 0.5;
+          const zHalfW = Math.max(24, spec.span * 0.5 + 4);
+          for (let j = 0; j < plans.length; j++) {
+            if (i === j) continue;
+            const q = poses[j], bB = boxes[j];
+            if (!q.visible || q.lift > 0.15 || q.phase === 'lift' || q.phase === 'lower') continue;
+            if (obbOverlap(zx, zy, st.a, zHalfL, zHalfW, q.x, q.y, q.a, bB.halfL, bB.halfW)) {
+              record(`catclr-${i}-${j}`, t, `${plans[j].ac.id} 侵入 ${id} (${st.id}) 弹射起飞净空区 (${t.toFixed(1)}s)`, q.x, q.y);
+            }
+          }
+        }
+        if ((p.phase === 'land' || p.phase === 'fold') && spec.mode === 'cat') {
+          for (let j = 0; j < plans.length; j++) {
+            if (i === j) continue;
+            const q = poses[j], bB = boxes[j];
+            if (!q.visible || q.lift > 0.15 || q.phase === 'lift' || q.phase === 'lower') continue;
+            if (obbOverlap(rwMid.x, rwMid.y, Deck.runway.angle, 310, Deck.runway.halfW + 4, q.x, q.y, q.a, bB.halfL, bB.halfW)) {
+              record(`rwclr-${i}-${j}`, t, `${plans[j].ac.id} 侵入 ${id} 阻拦着舰净空区 (${t.toFixed(1)}s)`, q.x, q.y);
+            }
+          }
+        }
+        for (let j = i + 1; j < plans.length; j++) {
+          const q = poses[j], bB = boxes[j], qId = plans[j].ac.id;
+          if (!q.visible || q.lift > 0.15 || q.phase === 'lift' || q.phase === 'lower') continue;
+          if (obbOverlap(p.x, p.y, p.a, bA.halfL, bA.halfW, q.x, q.y, q.a, bB.halfL, bB.halfW)) {
+            const label = (bA.moving || bB.moving) ? '滑行航路干涉' : '机体包络干涉';
+            record(`sep-${i}-${j}`, t, `${id} 与 ${qId} ${label} (${t.toFixed(1)}s)`, (p.x + q.x) / 2, (p.y + q.y) / 2);
+          }
+        }
+      }
+    }
+    conflicts.sort((a, b) => a.t - b.t);
+    const closedCount = plans.filter(p => p.isClosed).length;
+    return { plans, duration, conflicts, closedCount };
+  }
+
+  /* ============================================================================
+   * 6. WEB AUDIO SYNTHESIZED SOUND CUES
+   * ========================================================================== */
+  const SoundFX = {
+    enabled: false, ctx: null, lastPhase: {},
+    ensure() {
+      if (!this.ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) this.ctx = new AC();
+      }
+      if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+    },
+    beep(freq, dur, type = 'sine', gainVal = 0.045) {
+      if (!this.enabled) return;
+      this.ensure();
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator(), gain = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.3, now + dur);
+      gain.gain.setValueAtTime(gainVal, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      osc.connect(gain); gain.connect(this.ctx.destination);
+      osc.start(now); osc.stop(now + dur);
+    },
+    onFrame(plans, poses) {
+      if (!this.enabled) return;
+      plans.forEach((p, i) => {
+        const ph = poses[i].phase;
+        if (this.lastPhase[i] !== ph) {
+          if (ph === 'lift' || ph === 'lower') this.beep(260, 0.2, 'triangle', 0.04);
+          if (ph === 'launch') this.beep(p.spec.mode === 'helo' ? 180 : 420, 0.32, 'sawtooth', 0.045);
+          if (ph === 'land') this.beep(310, 0.16, 'sine', 0.04);
+          this.lastPhase[i] = ph;
+        }
+      });
+    }
+  };
+
+  /* ============================================================================
+   * 7. PROCEDURAL RENDERER (OCEAN, FUJIAN CV-18, 4 AIRCRAFT MODELS)
+   * ========================================================================== */
+  function makeCanvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+
+  function renderOceanTexture(w, h) {
+    const c = makeCanvas(w, h), g = c.getContext('2d');
+    const img = g.createImageData(w, h), d = img.data;
+    const rnd = rngStream(907);
+    const tbl = Float32Array.from({ length: 16384 }, rnd);
+    const noise = (x, y) => {
+      const i = Math.floor(x), j = Math.floor(y);
+      let u = x - i, v = y - j;
+      u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v);
+      const k = (i + j * 127) & 16383;
+      return lerp(lerp(tbl[k], tbl[(k + 1) & 16383], u), lerp(tbl[(k + 127) & 16383], tbl[(k + 128) & 16383], u), v);
+    };
+    for (let y = 0, idx = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const u = x + y * 0.55, v = y - x * 0.28;
+        const swell = noise(u / 62, v / 34);
+        const ripple = noise(u / 13, (v + swell * 12) / 4.2);
+        const f = 14 * noise(u / 170, v / 150) + 15 * swell + 12 * ripple + 5 * rnd();
+        d[idx++] = 7 + f * 0.45; d[idx++] = 28 + f * 1.15; d[idx++] = 52 + f * 1.38; d[idx++] = 255;
+      }
+    }
+    g.putImageData(img, 0, 0);
+    return c;
+  }
+
+  function renderCarrierStatic() {
+    const scale = 2.5, padX = 140, padY = 75;
+    const W = Math.round((1200 + padX * 2) * scale), H = Math.round((390 + padY * 2) * scale);
+    const c = makeCanvas(W, H), g = c.getContext('2d');
+    g.scale(scale, scale); g.translate(padX, padY);
+    const rnd = rngStream(318);
+    const poly = (pts, fill, stroke, lw = 1) => {
+      g.beginPath(); g.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]);
+      g.closePath();
+      if (fill) { g.fillStyle = fill; g.fill(); }
+      if (stroke) { g.strokeStyle = stroke; g.lineWidth = lw; g.stroke(); }
+    };
+    const line = (pts, stroke, lw = 1, dash = []) => {
+      g.beginPath(); g.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]);
+      g.strokeStyle = stroke; g.lineWidth = lw; g.setLineDash(dash); g.stroke(); g.setLineDash([]);
+    };
+    const grad = (x1, y1, x2, y2, ...cols) => {
+      const gr = g.createLinearGradient(x1, y1, x2, y2);
+      cols.forEach((col, i) => gr.addColorStop(i / (cols.length - 1), col));
+      return gr;
+    };
+
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 4800; i++) {
+        const t = rnd(), d = rnd(), x = 1212 - t * 1340;
+        const spread = Math.min(108, 38 + Math.sqrt(t) * 210);
+        const y = 196 + side * (spread + d * d * (18 + 95 * t) + 5 * Math.sin(t * 24));
+        g.globalAlpha = Math.min(1, t * 90) * (1 - d * 0.85) * (0.12 + rnd() * 0.28);
+        g.fillStyle = rnd() > 0.35 ? '#c4ecee' : '#7ec1d1';
+        g.beginPath(); g.arc(x, y, 0.7 + rnd() * 1.4, 0, TAU); g.fill();
+      }
+    }
+    for (const sy of [174, 224]) {
+      for (let i = 0; i < 900; i++) {
+        const t = rnd();
+        g.globalAlpha = (1 - t * 0.75) * rnd() * 0.36;
+        g.fillStyle = '#d4f1f3';
+        g.fillRect(-t * 135, sy + (rnd() - 0.5) * (16 + t * 28), 3 + rnd() * 9, 0.7 + rnd() * 1.3);
+      }
+    }
+    g.globalAlpha = 1;
+
+    g.save(); g.translate(-8, 12); g.shadowBlur = 24; g.shadowColor = 'rgba(2,14,26,.78)';
+    poly(Deck.outline, '#0f2332', '#0a1c29', 13); g.restore();
+    g.lineJoin = 'round';
+    poly(Deck.outline, '#39454e', '#1a2a34', 15);
+    poly(Deck.outline, null, '#8f9ba0', 7.5);
+    poly(Deck.outline, null, '#3e4a53', 5);
+
+    for (const ax of [680, 712, 744, 776, 808]) {
+      const py = 36 - (ax - 680) * 0.05;
+      line([[ax, py], [ax - 4, py - 20]], '#b8c5cc', 1.05);
+      g.fillStyle = '#d4dde2'; g.beginPath(); g.arc(ax, py, 1.3, 0, TAU); g.fill();
+    }
+    line([[1184, 256], [1192, 278]], '#b8c5cc', 0.95);
+
+    const drawSponson = (sx, sy, sw, sh, ang, kind = 0) => {
+      g.save(); g.translate(sx, sy); g.rotate(ang * RAD);
+      g.fillStyle = '#45535c'; g.strokeStyle = '#142028'; g.lineWidth = 1.4;
+      g.fillRect(0, 0, sw, sh); g.strokeRect(0, 0, sw, sh);
+      g.strokeStyle = '#97a6ad'; g.lineWidth = 0.65; g.strokeRect(2, 2, sw - 4, sh - 4);
+      const outerY = sy < 190 ? 0.8 : sh - 1.2;
+      line([[3, outerY], [sw - 3, outerY]], '#a6b4ba', 0.8, [1.5, 2]);
+      if (kind === 1) {
+        const cx = sw * 0.5, cy = sh * 0.5, r = Math.min(sw, sh) * 0.34;
+        g.fillStyle = '#25313a'; g.beginPath(); g.arc(cx, cy, r + 1.2, 0, TAU); g.fill();
+        g.fillStyle = '#9eaab0'; g.strokeStyle = '#33404a'; g.lineWidth = 0.6;
+        g.beginPath(); g.arc(cx - 0.6, cy - 0.5, r, 0, TAU); g.fill(); g.stroke();
+        g.fillStyle = '#1e2830'; g.fillRect(cx + 1, cy - 1.1, r * 1.4, 2.2);
+        g.fillStyle = '#e2e8ea'; g.beginPath(); g.arc(cx - 1.5, cy - 1.2, 1.1, 0, TAU); g.fill();
+      } else if (kind === 2) {
+        g.fillStyle = '#2d3942'; g.strokeStyle = '#121b22'; g.lineWidth = 0.7;
+        g.fillRect(sw * 0.2, sh * 0.2, sw * 0.6, sh * 0.6); g.strokeRect(sw * 0.2, sh * 0.2, sw * 0.6, sh * 0.6);
+        g.fillStyle = '#84929a'; g.fillRect(sw * 0.26, sh * 0.26, sw * 0.48, sh * 0.48);
+        g.fillStyle = '#1d272f';
+        for (let r = 0; r < 2; r++) for (let c0 = 0; c0 < 4; c0++) g.fillRect(sw * 0.31 + c0 * sw * 0.1, sh * 0.34 + r * sh * 0.2, 1.5, 1.5);
+      } else if (kind === 3) {
+        g.fillStyle = '#2f3b44'; g.fillRect(sw * 0.18, sh * 0.22, sw * 0.64, sh * 0.56);
+        g.fillStyle = '#aab6bc';
+        for (let k = 0; k < 3; k++) g.fillRect(sw * 0.24 + k * sw * 0.18, sh * 0.32, 2.6, sh * 0.36);
+      } else {
+        for (let k = 5; k < sw - 8; k += 11) {
+          g.fillStyle = '#2c3840'; g.fillRect(k, 3, 6, sh - 6);
+          g.fillStyle = '#9aa8ae'; g.fillRect(k + 0.8, 3.5, 4.4, 3.5);
+          if (rnd() > 0.35) {
+            g.fillStyle = '#e5eae8'; g.strokeStyle = '#4e5b63'; g.lineWidth = 0.35;
+            g.fillRect(k + 0.6, sy < 190 ? 2.6 : sh - 5.2, 4.8, 2.3);
+            g.strokeRect(k + 0.6, sy < 190 ? 2.6 : sh - 5.2, 4.8, 2.3);
+          }
+        }
+      }
+      g.restore();
+    };
+
+    const sponsons = [
+      [26, 126, 20, 14, -10, 1], [48, 102, 20, 14, -22, 2], [68, 76, 18, 12, -26, 3],
+      [152, 56, 62, 12, -4, 0], [260, 49, 44, 12, -4, 0], [338, 44, 52, 12, -4, 0],
+      [518, 33, 62, 12, -4, 0], [690, 24, 54, 12, -3, 0], [774, 21, 44, 12, -2, 0],
+      [924, 95, 22, 13, 4, 2], [954, 98, 74, 11, 3, 0], [1038, 102, 22, 13, 3, 1], [1072, 106, 86, 9, 2, 0],
+      [34, 272, 20, 14, 10, 1], [56, 298, 20, 14, 22, 2], [74, 324, 18, 12, 24, 3],
+      [126, 346, 52, 12, 0, 0], [294, 346, 118, 11, 0, 0], [572, 346, 48, 11, 0, 0], [736, 346, 72, 11, 0, 0],
+      [856, 314, 46, 11, -24, 0], [954, 260, 68, 11, -3, 0], [1032, 256, 22, 13, -2, 1], [1066, 256, 92, 9, -1, 0]
+    ];
+    for (const s of sponsons) drawSponson(...s);
+
+    g.save(); g.translate(454, 39); g.rotate(-4 * RAD);
+    g.fillStyle = '#47555e'; g.strokeStyle = '#152028'; g.lineWidth = 1.2;
+    g.fillRect(0, -4, 24, 14); g.strokeRect(0, -4, 24, 14);
+    g.fillStyle = '#15222b'; g.fillRect(3, -1, 18, 5);
+    g.fillStyle = '#facc15'; g.fillRect(5, 0.5, 3, 2.2);
+    g.fillStyle = '#4ade80'; g.fillRect(10.5, 0.5, 3, 2.2);
+    g.fillStyle = '#f87171'; g.fillRect(16, 0.5, 3, 2.2);
+    g.restore();
+
+    for (const [rx, ry, rr] of [[116, 65, 5.2], [588, 33, 5.6]]) {
+      g.fillStyle = '#3f4c55'; g.strokeStyle = '#18242c'; g.lineWidth = 1;
+      g.fillRect(rx - rr - 2, ry - rr - 1, rr * 2 + 4, rr * 2 + 2);
+      g.strokeRect(rx - rr - 2, ry - rr - 1, rr * 2 + 4, rr * 2 + 2);
+      const rGr = g.createRadialGradient(rx + 1.5, ry - 1.5, 0.6, rx, ry, rr);
+      rGr.addColorStop(0, '#ffffff'); rGr.addColorStop(0.65, '#d5dde0'); rGr.addColorStop(1, '#7a8a94');
+      g.fillStyle = rGr; g.strokeStyle = '#37454f'; g.lineWidth = 0.6;
+      g.beginPath(); g.arc(rx, ry, rr, 0, TAU); g.fill(); g.stroke();
+    }
+
+    g.save();
+    poly(Deck.outline, grad(0, 30, 60, 355, '#4c565e', '#414b53', '#3b444c', '#424c54', '#363f47'), '#adb6b9', 1.2);
+    g.clip();
+    for (let i = 0; i < 110; i++) {
+      const x = rnd() * 1200, y = 30 + rnd() * 320, r = 24 + rnd() * 64;
+      const gr = g.createRadialGradient(x, y, 2, x, y, r);
+      const dark = rnd() < 0.55;
+      gr.addColorStop(0, dark ? 'rgba(15,24,32,.09)' : 'rgba(215,228,236,.05)');
+      gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
+    }
+    for (let x = 40; x < 1180; x += 78) line([[x, 30], [x, 360]], 'rgba(20,30,38,.16)', 0.6);
+    for (let y = 56; y < 350; y += 44) line([[0, y], [1200, y]], 'rgba(20,30,38,.14)', 0.5);
+
+    const rw = Deck.runway;
+    g.save(); g.translate(rw.x, rw.y); g.rotate(rw.angle);
+    g.fillStyle = 'rgba(16, 24, 32, .24)';
+    g.fillRect(-10, -rw.halfW, rw.len + 10, rw.halfW * 2);
+    for (let i = 0; i < 240; i++) {
+      const tx = 140 + Math.pow(rnd(), 1.2) * 440;
+      const ty = (rnd() > 0.5 ? 1 : -1) * (3 + Math.pow(rnd(), 1.4) * 14);
+      g.fillStyle = 'rgba(10,16,22,.16)';
+      g.fillRect(tx, ty, 16 + rnd() * 80, 0.5 + rnd() * 1.1);
+    }
+    for (const sgn of [-1, 1]) {
+      const y = sgn * rw.halfW;
+      g.fillStyle = '#e4e5dd'; g.fillRect(10, y - 1.3, rw.len - 10, 2.6);
+      line([[12, y + sgn * 4], [rw.len, y + sgn * 4]], '#dfe0d8', 1.9);
+      line([[12, y + sgn * 4], [rw.len, y + sgn * 4]], '#b64b3e', 1.9, [7, 7]);
+    }
+    line([[14, 0], [rw.len, 0]], '#e2b84f', 1.6);
+    line([[18, 0], [rw.len, 0]], '#e4e5dd', 2.4, [16, 20]);
+    line([[18, -rw.halfW + 2], [18, rw.halfW - 2]], 'rgba(228,229,221,.65)', 1.6, [6, 5]);
+    for (const wx of [182, 224, 266, 308]) {
+      line([[wx, -rw.halfW + 3], [wx, rw.halfW - 3]], '#0a1016', 2.5);
+      line([[wx, -rw.halfW + 3], [wx, rw.halfW - 3]], '#b8c4cc', 1.0);
+    }
+    g.restore();
+
+    for (const id of ['C1', 'C2', 'C3']) {
+      const st = Deck.stations[id];
+      g.save(); g.translate(st.trackX, st.trackY); g.rotate(st.a);
+      g.fillStyle = 'rgba(28,38,46,.72)';
+      g.fillRect(-4, -4.4, st.trackLen + 4, 8.8);
+      line([[0, 0], [st.trackLen, 0]], '#e8eae2', 3.4);
+      line([[0, 0], [st.trackLen, 0]], '#121a22', 1.4);
+      g.fillStyle = '#dfb74a'; g.fillRect(-4, -2.6, 8, 5.2);
+      line([[-52, 0], [-6, 0]], 'rgba(226,184,79,.45)', 1.1, [4, 4]);
+      for (const sgn of [-1, 1]) {
+        line([[-50, sgn * 10], [-50, sgn * 15], [-20, sgn * 15]], 'rgba(235,208,126,.7)', 1.2);
+        line([[0, sgn * 6.5], [st.trackLen, sgn * 6.5]], 'rgba(225,225,216,.32)', 0.85, [14, 10]);
+      }
+      for (let j = 42; j < st.trackLen - 12; j += 52) {
+        line([[j - 5, -4.5], [j, 0], [j - 5, 4.5]], 'rgba(241,230,196,.6)', 1.15);
+      }
+      g.fillStyle = '#263038'; g.strokeStyle = '#9aa6ad'; g.lineWidth = 0.85;
+      g.fillRect(-78, -13, 22, 26); g.strokeRect(-78, -13, 22, 26);
+      for (let p = 0; p < 4; p++) {
+        g.fillStyle = '#3d4a54'; g.fillRect(-76.5, -11.8 + p * 6.1, 19, 5);
+      }
+      g.restore();
+    }
+
+    line([[885, 124], [1190, 132]], '#e4e5dd', 1.3, [20, 7]);
+    line([[865, 256], [1190, 246]], '#e4e5dd', 1.3, [20, 7]);
+    g.save();
+    g.translate(1148, 190); g.rotate(Math.PI / 2);
+    g.font = '800 42px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = 'rgba(24,34,42,.55)'; g.fillText('18', 2, 2);
+    g.fillStyle = '#ecebe2'; g.fillText('18', 0, 0);
+    g.restore();
+
+    for (const id of ['H1', 'H2', 'H3', 'H4']) {
+      const st = Deck.stations[id];
+      g.save(); g.translate(st.x, st.y);
+      g.strokeStyle = 'rgba(226, 184, 79, .78)'; g.lineWidth = 1.4; g.setLineDash([5, 3]);
+      g.beginPath(); g.arc(0, 0, 16, 0, TAU); g.stroke(); g.setLineDash([]);
+      g.restore();
+    }
+
+    for (const [hx, hy, hw, hh] of [[26, 162, 16, 8], [536, 286, 16, 9], [756, 266, 18, 10], [818, 192, 18, 11], [856, 192, 18, 11]]) {
+      g.fillStyle = 'rgba(42, 52, 60, .45)'; g.strokeStyle = 'rgba(226, 232, 236, .58)'; g.lineWidth = 0.9;
+      g.fillRect(hx, hy, hw, hh); g.strokeRect(hx, hy, hw, hh);
+    }
+    const drawVehicle = (vx, vy, bodyCol, cabCol, len = 18, wid = 6.5) => {
+      g.save(); g.translate(vx, vy);
+      g.fillStyle = 'rgba(6, 14, 22, .48)'; g.fillRect(-wid / 2 - 1.5, -len / 2 + 1.5, wid + 2, len + 1);
+      g.fillStyle = bodyCol; g.strokeStyle = '#1e293b'; g.lineWidth = 0.6;
+      g.fillRect(-wid / 2, -len / 2, wid, len); g.strokeRect(-wid / 2, -len / 2, wid, len);
+      g.fillStyle = cabCol; g.fillRect(-wid / 2 + 0.8, -len / 2 + 1.5, wid - 1.6, 4.5);
+      g.restore();
+    };
+    drawVehicle(406, 318, '#e8edf0', '#2b3b47', 19, 6.2);
+    drawVehicle(388, 318, '#c83e37', '#e5e7eb', 17, 6.0);
+    drawVehicle(368, 318, '#d99b26', '#26323c', 22, 6.4);
+
+    poly(Deck.outline, null, '#20292f', 7.5);
+    poly(Deck.outline, null, '#cfd2cc', 4.8);
+    poly(Deck.outline, null, '#46525a', 2.8);
+    g.strokeStyle = 'rgba(182, 75, 62, .52)'; g.lineWidth = 1.2; g.setLineDash([5, 5]);
+    g.beginPath(); g.moveTo(Deck.outline[0][0], Deck.outline[0][1]);
+    for (let i = 1; i < Deck.outline.length; i++) g.lineTo(Deck.outline[i][0], Deck.outline[i][1]);
+    g.closePath(); g.stroke(); g.setLineDash([]);
+    g.restore();
+
+    g.save(); g.translate(2, 6);
+    poly([[426, 308], [442, 301], [548, 294], [560, 304], [560, 340], [430, 340]], 'rgba(8,16,24,.58)');
+    const tier = (x, y, w, h, k, topC, botC) => {
+      const pts = [[x + k, y], [x + w - k, y], [x + w, y + k], [x + w, y + h - k], [x + w - k, y + h], [x + k, y + h], [x, y + h - k], [x, y + k]];
+      g.save(); g.translate(-2.5, 2.5); poly(pts, '#1f2b33'); g.restore();
+      poly(pts, grad(x, y, x, y + h, topC, botC), '#bfc8cb', 0.9);
+    };
+    poly([[522, 306], [540, 295], [554, 295], [556, 310], [522, 312]], '#7d8a93', '#c2cbce', 0.8);
+    tier(442, 307, 114, 33, 6, '#9ba6ad', '#64727b');
+    tier(449, 309, 99, 28, 5, '#b2bdc4', '#798790');
+    tier(512, 309, 38, 27, 5, '#c6cfd4', '#8b99a2');
+    g.fillStyle = '#122f3c';
+    for (let i = 0; i < 5; i++) g.fillRect(545, 314 + i * 3.1, 2.6, 2.1);
+    for (const [rx, ry, ang] of [[546, 313, -42], [546, 331, 42], [513, 312, 42], [513, 332, -42]]) {
+      g.save(); g.translate(rx, ry); g.rotate(ang * RAD);
+      g.fillStyle = '#42505a'; g.strokeStyle = '#cbd3d4'; g.lineWidth = 0.4;
+      g.fillRect(-3.2, -1.2, 6.4, 2.4); g.strokeRect(-3.2, -1.2, 6.4, 2.4);
+      g.restore();
+    }
+    tier(475, 312, 26, 22, 2.5, '#46525a', '#283239');
+    g.fillStyle = '#182026'; g.fillRect(478, 314, 20, 18);
+    g.fillStyle = '#0c1217';
+    for (const fx of [480, 485, 490, 494]) for (const fy of [316, 324]) g.fillRect(fx, fy, 3.5, 6);
+    tier(503, 314, 13, 18, 3, '#c0cacf', '#7d8c95');
+    for (const [rx, ry, rr] of [[458, 319, 3.2], [465, 327, 2.7], [452, 327, 2.5]]) {
+      g.fillStyle = '#e6ecee'; g.strokeStyle = '#47555f'; g.lineWidth = 0.5;
+      g.beginPath(); g.arc(rx, ry, rr, 0, TAU); g.fill(); g.stroke();
+    }
+    line([[446, 331], [430, 334]], '#cfa948', 1.8);
+    g.restore();
+
+    return { canvas: c, padX, padY, width: 1200 + padX * 2, height: 390 + padY * 2 };
+  }
+
+  function drawDynamicDeckElements(g, poses, time, isVertical) {
+    const elevState = { L1: 0, L2: 0 };
+    const activeJBD = new Set();
+    for (const p of poses) {
+      if (p.elevId && p.elevDepth > elevState[p.elevId]) elevState[p.elevId] = p.elevDepth;
+      if (p.jbdUp && p.jbdStation) activeJBD.add(p.jbdStation);
+    }
+
+    for (const id of ['H1', 'H2', 'H3', 'H4']) {
+      const st = Deck.stations[id];
+      g.save();
+      g.translate(st.x, st.y);
+      if (isVertical) g.rotate(Math.PI / 2);
+      g.font = '700 11px Menlo, monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillStyle = 'rgba(245, 215, 110, .9)';
+      g.fillText(id, 0, 0.5);
+      g.restore();
+    }
+
+    for (const id of ['L1', 'L2']) {
+      const e = Deck.elevators[id], depth = elevState[id];
+      g.save(); g.translate(e.x, e.y);
+      g.fillStyle = '#0a141d'; g.strokeStyle = '#6f818c'; g.lineWidth = 1;
+      g.fillRect(-2, 0, e.w + 4, e.h + 2); g.strokeRect(-2, 0, e.w + 4, e.h + 2);
+      if (depth > 0.05) {
+        g.fillStyle = `rgba(28, 46, 62, ${depth * 0.7})`; g.fillRect(2, 2, e.w - 4, e.h - 4);
+        g.strokeStyle = `rgba(245, 190, 70, ${depth * 0.55})`; g.lineWidth = 1; g.setLineDash([4, 4]);
+        g.strokeRect(8, 8, e.w - 16, e.h - 16); g.setLineDash([]);
+      }
+      const sc = 1 - depth * 0.12;
+      g.save(); g.translate(e.w / 2, e.h / 2); g.scale(sc, sc); g.translate(-e.w / 2, -e.h / 2);
+      const shade = Math.round(lerp(72, 34, depth));
+      g.fillStyle = `rgb(${shade}, ${shade + 8}, ${shade + 15})`; g.strokeStyle = '#18242d'; g.lineWidth = 1.2;
+      g.fillRect(0, 0, e.w, e.h); g.strokeRect(0, 0, e.w, e.h);
+      g.strokeStyle = '#d4d4c8'; g.lineWidth = 1.1; g.strokeRect(2.5, 2.5, e.w - 5, e.h - 5);
+      g.strokeStyle = '#b45342'; g.setLineDash([4, 4]); g.strokeRect(2.5, 2.5, e.w - 5, e.h - 5); g.setLineDash([]);
+      g.save();
+      g.translate(e.w / 2, e.h / 2);
+      if (isVertical) g.rotate(Math.PI / 2);
+      g.font = '700 11px Menlo, monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillStyle = 'rgba(226, 232, 240, .75)';
+      g.fillText(id + (depth > 0.05 ? ' 升降中' : ''), 0, 0);
+      g.restore();
+      g.restore();
+      if (depth > 0.02) {
+        const pulse = 0.45 + 0.55 * Math.sin(time * 12);
+        for (const [bx, by] of [[3, 3], [e.w - 3, 3], [3, e.h - 3], [e.w - 3, e.h - 3]]) {
+          g.fillStyle = `rgba(251, 191, 36, ${pulse})`;
+          g.beginPath(); g.arc(bx, by, 3.2, 0, TAU); g.fill();
+        }
+      }
+      g.restore();
+    }
+
+    for (const id of activeJBD) {
+      const st = Deck.stations[id];
+      g.save(); g.translate(st.trackX, st.trackY); g.rotate(st.a);
+      const gr = g.createLinearGradient(-78, 0, -56, 0);
+      gr.addColorStop(0, '#1e293b'); gr.addColorStop(0.5, '#64748b'); gr.addColorStop(1, '#e2e8f0');
+      g.fillStyle = gr; g.strokeStyle = '#f59e0b'; g.lineWidth = 1.1;
+      g.fillRect(-76, -14, 18, 28); g.strokeRect(-76, -14, 18, 28);
+      const glow = g.createRadialGradient(-54, 0, 2, -54, 0, 20);
+      glow.addColorStop(0, 'rgba(251, 146, 60, .45)'); glow.addColorStop(1, 'rgba(251, 146, 60, 0)');
+      g.fillStyle = glow; g.beginPath(); g.arc(-54, 0, 20, 0, TAU); g.fill();
+      g.restore();
+    }
+  }
+
+  function drawAircraftModel(g, ac, pose, time, isSelected, isVertical) {
+    if (!pose.visible) return;
+    const spec = AircraftSpec[ac.type];
+    const f = clamp(pose.fold || 0, 0, 1);
+    const lift = pose.lift || 0;
+    const liftScale = 1 + Math.max(0, lift) * 0.22 + Math.min(0, lift) * 0.16;
+
+    g.save();
+    g.globalAlpha = pose.opacity ?? 1;
+    g.translate(pose.x, pose.y);
+    g.rotate(pose.a);
+    g.scale(liftScale, liftScale);
+
+    g.save(); g.rotate(-pose.a);
+    const shOff = Math.max(0, lift);
+    g.translate(-2 - shOff * 14, 3 + shOff * 32); g.rotate(pose.a);
+    g.globalAlpha *= Math.max(0.12, 0.55 - shOff * 0.35);
+    g.fillStyle = '#040c14';
+    g.beginPath(); g.ellipse(-2, 0, spec.length * 0.45, lerp(spec.span, spec.foldedSpan, f) * 0.44, 0, 0, TAU); g.fill();
+    g.restore();
+
+    if (pose.wash && pose.wash > 0.05) {
+      g.save();
+      const rWash = 26 + ((time * 28) % 16);
+      g.strokeStyle = `rgba(186, 230, 253, ${pose.wash * 0.35})`; g.lineWidth = 1.8;
+      g.beginPath(); g.arc(0, 0, rWash, 0, TAU); g.stroke();
+      g.restore();
+    }
+
+    const symPoly = (half, fill, stroke = '#1e293b', lw = 0.7) => {
+      g.beginPath(); g.moveTo(half[0][0], half[0][1]);
+      for (let i = 1; i < half.length; i++) g.lineTo(half[i][0], half[i][1]);
+      for (let i = half.length - 2; i >= 0; i--) g.lineTo(half[i][0], -half[i][1]);
+      g.closePath();
+      if (fill) { g.fillStyle = fill; g.fill(); }
+      if (stroke) { g.strokeStyle = stroke; g.lineWidth = lw; g.stroke(); }
+    };
+
+    if (ac.type === 'J15') {
+      const span = lerp(24, 12, f), tSpan = lerp(14, 11.4, f);
+      const half = [
+        [35, 0], [31, -1.3], [24, -2.5], [16, -3.2], [12, -5.2], [8.5, -9.2], [6.5, -9.2],
+        [7.2, -6.4], [5, -6.8], [-10 + 9 * f, -span], [-15.5 + 2 * f, -span],
+        [-16.5, -8.5], [-19.5, -7.2], [-26 + f, -tSpan], [-30 + f, -tSpan],
+        [-27, -7.8], [-29.5, -5.2], [-29.5, -2.1], [-27, -1.6], [-34, -0.5], [-35, 0]
+      ];
+      const gr = g.createLinearGradient(0, -span, 0, span);
+      gr.addColorStop(0, '#9db1bd'); gr.addColorStop(0.5, '#cbd8e0'); gr.addColorStop(1, '#7e93a1');
+      symPoly(half, gr, '#23313d', 0.85);
+      symPoly([[35, 0], [31, -1.3], [26.5, -2.1], [26.5, 0]], '#e2e8f0', '#475569', 0.45);
+      for (const sgn of [-1, 1]) {
+        g.fillStyle = '#28313a'; g.fillRect(-30.5, sgn * 3.6 - 1.5, 5.5, 3);
+        if (pose.afterburner) {
+          g.fillStyle = '#fb923c';
+          g.beginPath(); g.moveTo(-30.5, sgn * 3.6 - 1.4); g.lineTo(-42 - Math.sin(time * 40) * 3, sgn * 3.6); g.lineTo(-30.5, sgn * 3.6 + 1.4); g.fill();
+        }
+        g.fillStyle = '#90a4b0'; g.strokeStyle = '#263440'; g.lineWidth = 0.6;
+        g.beginPath(); g.moveTo(-11, sgn * 5.2); g.lineTo(-26, sgn * 6.8); g.lineTo(-24, sgn * 5.2); g.closePath(); g.fill(); g.stroke();
+        g.fillStyle = '#b91c1c'; g.fillRect(-23.5, sgn * 6.0 - 0.4, 2.2, 0.8);
+      }
+      if (f > 0.15) {
+        g.strokeStyle = '#f8fafc'; g.lineWidth = 1.0;
+        for (const sgn of [-1, 1]) { g.beginPath(); g.moveTo(-15, sgn * span); g.lineTo(-2, sgn * span); g.stroke(); }
+      }
+      g.fillStyle = '#1e3a52'; g.strokeStyle = '#94a3b8'; g.lineWidth = 0.6;
+      g.beginPath(); g.ellipse(17, 0, 6.2, 1.9, 0, 0, TAU); g.fill(); g.stroke();
+      g.fillStyle = 'rgba(186,230,253,.45)'; g.beginPath(); g.ellipse(18.5, -0.5, 3.2, 0.7, 0, 0, TAU); g.fill();
+    } else if (ac.type === 'J35') {
+      const span = lerp(19.5, 12.5, f);
+      const half = [
+        [29, 0], [23, -2.2], [15, -3.5], [10, -5.8], [5.5, -6.6],
+        [-6.5 + 5 * f, -span], [-12.2 + f, -span], [-13.8, -7.8],
+        [-17.2, -6.5], [-23.5, -12.4], [-27, -11.6], [-24, -5.0],
+        [-27.5, -4.2], [-27.5, -0.9], [-25, 0]
+      ];
+      const gr = g.createLinearGradient(0, -span, 0, span);
+      gr.addColorStop(0, '#5a6b78'); gr.addColorStop(0.5, '#7e909e'); gr.addColorStop(1, '#475663');
+      symPoly(half, gr, '#1e293b', 0.85);
+      symPoly([[29, 0], [23, -2.2], [20.5, -2.6], [22, 0]], '#475569', '#94a3b8', 0.4);
+      for (const sgn of [-1, 1]) {
+        g.fillStyle = '#475569'; g.strokeStyle = '#1e293b'; g.lineWidth = 0.55;
+        g.beginPath(); g.moveTo(-9.5, sgn * 4.5); g.lineTo(-22.5, sgn * 8.2); g.lineTo(-21, sgn * 5.4); g.closePath(); g.fill(); g.stroke();
+        g.fillStyle = '#1f2937'; g.fillRect(-28, sgn * 2.5 - 1.2, 4.2, 2.4);
+        if (pose.afterburner) {
+          g.fillStyle = '#f59e0b';
+          g.beginPath(); g.moveTo(-28, sgn * 2.5 - 1.1); g.lineTo(-38 - Math.sin(time * 42) * 3, sgn * 2.5); g.lineTo(-28, sgn * 2.5 + 1.1); g.fill();
+        }
+      }
+      if (f > 0.15) {
+        g.strokeStyle = '#cbd5e1'; g.lineWidth = 0.9;
+        for (const sgn of [-1, 1]) { g.beginPath(); g.moveTo(-12, sgn * span); g.lineTo(-2, sgn * span); g.stroke(); }
+      }
+      g.fillStyle = '#856c3d'; g.strokeStyle = '#cbd5e1'; g.lineWidth = 0.55;
+      g.beginPath(); g.ellipse(13.5, 0, 5.2, 1.7, 0, 0, TAU); g.fill(); g.stroke();
+      g.fillStyle = 'rgba(253,224,71,.35)'; g.beginPath(); g.ellipse(14.8, -0.4, 2.6, 0.6, 0, 0, TAU); g.fill();
+    } else if (ac.type === 'KJ600') {
+      const span = lerp(40, 15.5, f);
+      if (f < 0.5) {
+        symPoly([[6, -3.5], [4.5, -span], [-5.5, -span], [-7.5, -3.5]], '#b6c5cf', '#283642', 0.8);
+      } else {
+        for (const sgn of [-1, 1]) {
+          g.fillStyle = '#a3b3be'; g.strokeStyle = '#283642'; g.lineWidth = 0.75;
+          g.beginPath(); g.moveTo(5, sgn * 4); g.lineTo(4, sgn * 14.5); g.lineTo(-6, sgn * 14.5); g.lineTo(-7, sgn * 4); g.closePath(); g.fill(); g.stroke();
+          g.fillStyle = '#92a3af';
+          g.fillRect(-26, sgn * 11 - (sgn > 0 ? 0 : 4.2), 24, 4.2); g.strokeRect(-26, sgn * 11 - (sgn > 0 ? 0 : 4.2), 24, 4.2);
+        }
+      }
+      symPoly([[-21, -2], [-23, -13.5], [-29, -13.5], [-28, -2]], '#b0bfc9', '#283642', 0.75);
+      for (const fy of [-12.5, -6.5, 6.5, 12.5]) { g.fillStyle = '#7b8d9a'; g.fillRect(-29.5, fy - 0.9, 8.5, 1.8); }
+      for (const sgn of [-1, 1]) {
+        const py = sgn * 11.2;
+        g.fillStyle = '#64748b'; g.strokeStyle = '#1e293b'; g.lineWidth = 0.65;
+        g.fillRect(-4, py - 2.2, 16, 4.4); g.strokeRect(-4, py - 2.2, 16, 4.4);
+        if (pose.spin > 0.15) {
+          g.fillStyle = `rgba(226, 232, 240, ${0.22 + pose.spin * 0.28})`; g.fillRect(12.2, py - 6.8, 2.2, 13.6);
+        } else {
+          g.strokeStyle = '#1e293b'; g.lineWidth = 1.1; g.beginPath(); g.moveTo(12.5, py - 5.5); g.lineTo(12.5, py + 5.5); g.stroke();
+        }
+      }
+      const bodyGr = g.createLinearGradient(0, -4.5, 0, 4.5);
+      bodyGr.addColorStop(0, '#9fb0bc'); bodyGr.addColorStop(0.5, '#dbe5ec'); bodyGr.addColorStop(1, '#8598a6');
+      symPoly([[30, 0], [27, -2.5], [20, -4.2], [-18, -4.0], [-29, -1.6], [-31, 0]], bodyGr, '#23313d', 0.85);
+      g.beginPath(); g.arc(22.5, 0, 2.8, -0.9, 0.9); g.lineWidth = 1.6; g.strokeStyle = '#0f172a'; g.stroke();
+      g.save(); g.translate(-4, 0);
+      g.fillStyle = 'rgba(12,20,28,.35)'; g.beginPath(); g.arc(-1.5, 1.5, 11.8, 0, TAU); g.fill();
+      const domeGr = g.createRadialGradient(2.5, -2.5, 1, 0, 0, 11.5);
+      domeGr.addColorStop(0, '#f8fafc'); domeGr.addColorStop(0.65, '#cbd5e1'); domeGr.addColorStop(1, '#7c8d9b');
+      g.fillStyle = domeGr; g.strokeStyle = '#334155'; g.lineWidth = 0.85;
+      g.beginPath(); g.arc(0, 0, 11.5, 0, TAU); g.fill(); g.stroke();
+      g.rotate(time * (pose.spin > 0.2 ? 1.8 : 0.2));
+      g.strokeStyle = 'rgba(51,65,85,.55)'; g.lineWidth = 1.3; g.beginPath(); g.moveTo(-10.5, 0); g.lineTo(10.5, 0); g.stroke();
+      g.fillStyle = '#475569'; g.beginPath(); g.arc(0, 0, 2.2, 0, TAU); g.fill();
+      g.restore();
+    } else if (ac.type === 'Z20') {
+      symPoly([[22, 0], [18, -3.2], [11, -4.6], [-4, -4.4], [-10, -2.2], [-28, -1.2], [-30, 0]], '#8fa1ad', '#1e293b', 0.85);
+      symPoly([[-24, -1.2], [-26, -6.5], [-29, -6.5], [-28, -1.2]], '#7d909d', '#1e293b', 0.65);
+      g.strokeStyle = '#cbd5e1'; g.lineWidth = 1.1; g.beginPath(); g.moveTo(-29, -4.8); g.lineTo(-29, 0.5); g.stroke();
+      g.fillStyle = '#5c6e7a'; g.fillRect(-3, -2.8, 12, 5.6);
+      g.fillStyle = '#153142'; g.strokeStyle = '#94a3b8'; g.lineWidth = 0.5;
+      g.beginPath(); g.ellipse(14.5, 0, 4.4, 2.9, 0, -Math.PI / 2, Math.PI / 2); g.fill(); g.stroke();
+      g.save(); g.translate(4, 0);
+      if (pose.spin > 0.35) {
+        const disc = g.createRadialGradient(0, 0, 2, 0, 0, 27);
+        disc.addColorStop(0, 'rgba(226,232,240,.28)'); disc.addColorStop(0.85, 'rgba(148,163,184,.16)'); disc.addColorStop(1, 'rgba(226,232,240,.42)');
+        g.fillStyle = disc; g.beginPath(); g.arc(0, 0, 27, 0, TAU); g.fill();
+        g.rotate(time * 22 * pose.spin);
+        g.strokeStyle = 'rgba(226,232,240,.42)'; g.lineWidth = 1.6;
+        for (let b = 0; b < 5; b++) { const a = (b / 5) * TAU; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a) * 26.5, Math.sin(a) * 26.5); g.stroke(); }
+      } else {
+        for (let b = 0; b < 5; b++) {
+          const a = lerpAngle((b / 5) * TAU + 0.3, Math.PI + (b - 2) * 0.09, f);
+          g.strokeStyle = '#1e293b'; g.lineWidth = 2.0; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a) * 26.5, Math.sin(a) * 26.5); g.stroke();
+          g.strokeStyle = '#eab308'; g.lineWidth = 1.8; g.beginPath(); g.moveTo(Math.cos(a) * 23.5, Math.sin(a) * 23.5); g.lineTo(Math.cos(a) * 26.5, Math.sin(a) * 26.5); g.stroke();
+        }
+      }
+      g.fillStyle = '#334155'; g.strokeStyle = '#cbd5e1'; g.lineWidth = 0.6; g.beginPath(); g.arc(0, 0, 2.6, 0, TAU); g.fill(); g.stroke();
+      g.restore();
+    }
+
+    if (isSelected) {
+      g.strokeStyle = ac.color; g.lineWidth = 1.6; g.setLineDash([5, 3]);
+      g.beginPath(); g.arc(0, 0, Math.max(spec.length, lerp(spec.span, spec.foldedSpan, f)) * 0.58 + 5, 0, TAU); g.stroke(); g.setLineDash([]);
+    }
+    g.restore();
+
+  }
+
+  function drawAircraftLabel(g, ac, pose, isSelected, isVertical) {
+    if (!pose || !pose.visible) return;
+    const lift = pose.lift || 0;
+    g.save();
+    g.globalAlpha = pose.opacity ?? 1;
+    g.translate(pose.x, pose.y);
+    if (isVertical) g.rotate(Math.PI / 2);
+    g.translate(0, -24 - Math.max(0, lift) * 10);
+    g.font = '700 10px Menlo, monospace';
+    const tw = g.measureText(ac.id).width + 10;
+    g.fillStyle = isSelected ? ac.color : 'rgba(7, 19, 31, .86)';
+    g.strokeStyle = ac.color; g.lineWidth = isSelected ? 1.4 : 1;
+    g.beginPath(); g.roundRect ? g.roundRect(-tw / 2, -8, tw, 16, 4) : g.rect(-tw / 2, -8, tw, 16); g.fill(); g.stroke();
+    g.fillStyle = isSelected ? '#04121f' : '#e2f1fc';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(ac.id, 0, 0.5);
+    g.restore();
+  }
+
+  /* ============================================================================
+   * 8. POLYLINE TRAILS, INTERACTIVE SNAP TARGETS & LIVE CURSOR ESTIMATION
+   * ========================================================================== */
+  function drawSchematicAndPaths(g, analysis, selectedIdx, showTrails, showLabels, editMode, hoverWorld, time, isVertical) {
+    const pulse = 0.5 + 0.5 * Math.sin(time * 6);
+
+    const drawOrder = [];
+    analysis.plans.forEach((plan, idx) => {
+      if (idx === selectedIdx) return;
+      if (showTrails) drawOrder.push({ plan, idx, isSel: false });
+    });
+    if (selectedIdx >= 0 && analysis.plans[selectedIdx]) {
+      drawOrder.push({ plan: analysis.plans[selectedIdx], idx: selectedIdx, isSel: true });
+    }
+    if (drawOrder.length) {
+      drawOrder.forEach(({ plan, isSel }) => {
+        const col = plan.ac.color;
+
+        const drawPoly = (pts, dashed, alpha, lw) => {
+          if (!pts || pts.length < 2) return;
+          g.save();
+          g.strokeStyle = col; g.globalAlpha = alpha; g.lineWidth = lw;
+          g.setLineDash(dashed ? [6, 5] : []);
+          g.beginPath(); g.moveTo(pts[0].x, pts[0].y);
+          for (let i = 1; i < pts.length; i++) g.lineTo(pts[i].x, pts[i].y);
+          g.stroke(); g.setLineDash([]);
+          for (let i = 0; i < pts.length - 1; i++) {
+            const A = pts[i], B = pts[i + 1];
+            if (dist(A, B) < 28) continue;
+            const mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2, ang = angleOf(A, B);
+            g.save(); g.translate(mx, my); g.rotate(ang);
+            g.fillStyle = col;
+            g.beginPath(); g.moveTo(4.5, 0); g.lineTo(-3.5, -3); g.lineTo(-3.5, 3); g.closePath(); g.fill();
+            g.restore();
+          }
+          g.restore();
+        };
+
+        drawPoly(plan.outMotion.points, false, isSel ? 0.94 : 0.34, isSel ? 2.4 : 1.3);
+        if (plan.retMotion) {
+          drawPoly(plan.retMotion.points, true, isSel ? 0.85 : 0.25, isSel ? 2.0 : 1.1);
+        }
+
+        if (isSel) {
+          plan.ac.outWaypoints.forEach((wp, wi) => {
+            g.save();
+            g.fillStyle = '#07131f'; g.strokeStyle = col; g.lineWidth = 2;
+            g.beginPath(); g.arc(wp.x, wp.y, 5.5, 0, TAU); g.fill(); g.stroke();
+            if (isVertical) { g.translate(wp.x, wp.y); g.rotate(Math.PI / 2); g.translate(-wp.x, -wp.y); }
+            g.font = '700 8px Menlo, monospace'; g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+            g.fillText(String(wi + 1), wp.x, wp.y + 0.5);
+            g.restore();
+          });
+          plan.ac.retWaypoints.forEach((wp) => {
+            g.save(); g.translate(wp.x, wp.y); g.rotate(Math.PI / 4);
+            g.fillStyle = '#07131f'; g.strokeStyle = '#4ade80'; g.lineWidth = 1.8;
+            g.fillRect(-4.5, -4.5, 9, 9); g.strokeRect(-4.5, -4.5, 9, 9);
+            g.restore();
+          });
+          if (!plan.fromHangar) {
+            g.save();
+            g.strokeStyle = plan.isClosed ? '#4ade80' : '#fbbf24';
+            g.lineWidth = 1.4; g.setLineDash([3, 3]);
+            g.beginPath(); g.arc(plan.ac.startPos.x, plan.ac.startPos.y, 13, 0, TAU); g.stroke();
+            g.setLineDash([]); g.restore();
+          }
+          if (plan.ac.returnTarget === 'spot' && plan.retEndPt) {
+            g.save();
+            g.strokeStyle = '#2dd4bf';
+            g.lineWidth = 1.6; g.setLineDash([4, 3]);
+            g.beginPath(); g.arc(plan.retEndPt.x, plan.retEndPt.y, 14, 0, TAU); g.stroke();
+            g.setLineDash([]); g.restore();
+          }
+        }
+      });
+    }
+
+    const selPlan = analysis.plans[selectedIdx];
+    const snapRing = (x, y, label, color) => {
+      g.save();
+      g.strokeStyle = color; g.fillStyle = color + '26'; g.lineWidth = 2;
+      g.beginPath(); g.arc(x, y, 16 + pulse * 4, 0, TAU); g.fill(); g.stroke();
+      g.translate(x, y);
+      if (isVertical) g.rotate(Math.PI / 2);
+      g.font = '700 10px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      const w = g.measureText(label).width + 10;
+      g.fillStyle = 'rgba(7,19,31,.92)';
+      g.fillRect(-w / 2, -30, w, 16);
+      g.strokeStyle = color; g.lineWidth = 1; g.strokeRect(-w / 2, -30, w, 16);
+      g.fillStyle = color; g.fillText(label, 0, -22);
+      g.restore();
+    };
+
+    if (editMode === 'editOut' && selPlan) {
+      for (const sid of selPlan.spec.stations) {
+        const st = Deck.stations[sid];
+        snapRing(st.x, st.y, `吸附起飞位 ${sid}`, '#38bdf8');
+      }
+    } else if (editMode === 'editRet' && selPlan && selPlan.st) {
+      if (selPlan.spec.mode === 'helo' && selPlan.ac.retWaypoints.length === 0) {
+        const curLandId = selPlan.landSt ? selPlan.landSt.id : selPlan.st.id;
+        for (const hid of selPlan.spec.stations) {
+          const hst = Deck.stations[hid];
+          if (hid === curLandId) {
+            snapRing(hst.x, hst.y, `降落 ${hid}（再点停稳）`, '#22c55e');
+          } else {
+            snapRing(hst.x, hst.y, `改降 ${hid}`, '#38bdf8');
+          }
+        }
+      }
+      snapRing(Deck.elevators.L1.cx, Deck.elevators.L1.cy, '吸附 L1 入库', '#fbbf24');
+      snapRing(Deck.elevators.L2.cx, Deck.elevators.L2.cy, '吸附 L2 入库', '#fbbf24');
+      if (!selPlan.fromHangar) {
+        snapRing(selPlan.ac.startPos.x, selPlan.ac.startPos.y, '吸附回初始位', '#4ade80');
+      }
+    }
+
+    if ((editMode === 'editOut' || editMode === 'editRet') && hoverWorld && selPlan) {
+      const basePts = editMode === 'editOut'
+        ? (selPlan.fromHangar ? [selPlan.startElev.exit, ...selPlan.ac.outWaypoints] : [selPlan.ac.startPos, ...selPlan.ac.outWaypoints])
+        : (selPlan.landEndPt ? [selPlan.landEndPt, ...selPlan.ac.retWaypoints] : []);
+      if (basePts.length > 0) {
+        const lastPt = basePts[basePts.length - 1];
+        const prevAngle = basePts.length >= 2
+          ? angleOf(basePts[basePts.length - 2], lastPt)
+          : (editMode === 'editOut' ? (selPlan.fromHangar ? -90 * RAD : selPlan.ac.startPos.a) : selPlan.landEndPt.a);
+
+        let targetPt = hoverWorld;
+        let snapText = '';
+        if (editMode === 'editOut') {
+          for (const sid of selPlan.spec.stations) {
+            const st = Deck.stations[sid];
+            if (dist(hoverWorld, st) < 26) { targetPt = st; snapText = `⚡ 吸附 ${sid} · `; break; }
+          }
+        } else if (editMode === 'editRet') {
+          if (selPlan.fromHangar) {
+            for (const eid of ['L1', 'L2']) {
+              const ev = Deck.elevators[eid];
+              if (dist(hoverWorld, { x: ev.cx, y: ev.cy }) < 34) { targetPt = { x: ev.cx, y: ev.cy }; snapText = `⚡ 吸附 ${eid} 闭环 · `; break; }
+            }
+          } else if (dist(hoverWorld, selPlan.ac.startPos) < 26) {
+            targetPt = selPlan.ac.startPos; snapText = '⚡ 吸附原位闭环 · ';
+          }
+        }
+
+        const segDist = dist(lastPt, targetPt);
+        const segAng = angleOf(lastPt, targetPt);
+        const turnDeg = Math.abs(normAngle(segAng - prevAngle)) * DEG;
+        const estSec = (segDist / selPlan.spec.taxiSpeed) + (turnDeg > 2 ? (turnDeg * RAD) / selPlan.spec.turnRate : 0);
+
+        g.save();
+        g.strokeStyle = snapText ? '#4ade80' : '#f8fafc';
+        g.lineWidth = 1.8; g.setLineDash([5, 4]);
+        g.beginPath(); g.moveTo(lastPt.x, lastPt.y); g.lineTo(targetPt.x, targetPt.y); g.stroke();
+        g.setLineDash([]);
+        const tip = `${snapText}${Math.round(segDist / UNITS_PER_METER)}m · 转${Math.round(turnDeg)}° · +${estSec.toFixed(1)}s`;
+        g.translate(targetPt.x, targetPt.y);
+        if (isVertical) g.rotate(Math.PI / 2);
+        g.font = '700 10.5px Menlo, monospace';
+        const tw = g.measureText(tip).width + 12;
+        g.fillStyle = 'rgba(7, 19, 31, .94)'; g.strokeStyle = snapText ? '#4ade80' : '#38bdf8'; g.lineWidth = 1;
+        g.fillRect(10, -24, tw, 19); g.strokeRect(10, -24, tw, 19);
+        g.fillStyle = snapText ? '#86efac' : '#e0f2fe'; g.textAlign = 'left'; g.textBaseline = 'middle';
+        g.fillText(tip, 16, -14);
+        g.restore();
+      }
+    }
+
+    if (showLabels) {
+      const badge = (x, y, text, color = '#7dd3fc') => {
+        g.save();
+        g.translate(x, y);
+        if (isVertical) g.rotate(Math.PI / 2);
+        g.font = '600 10px system-ui, sans-serif';
+        const w = g.measureText(text).width + 10;
+        g.fillStyle = 'rgba(7, 19, 31, .84)'; g.strokeStyle = color; g.lineWidth = 0.85;
+        g.beginPath(); g.roundRect ? g.roundRect(-w / 2, -8.5, w, 17, 4) : g.rect(-w / 2, -8.5, w, 17);
+        g.fill(); g.stroke();
+        g.fillStyle = color; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 0, 0.5);
+        g.restore();
+      };
+      badge(990, 140, 'C1 · 1#舰艏弹射', '#a78bfa');
+      badge(990, 240, 'C2 · 2#舰艏弹射', '#38bdf8');
+      badge(610, 56, 'C3 · 3#舯部弹射', '#f59e0b');
+      badge(255, 134, '阻拦索区', '#4ade80');
+      badge(236, 366, 'L1 升降机', '#eab308');
+      badge(676, 366, 'L2 升降机', '#eab308');
+      badge(502, 366, '隐身舰岛', '#94a3b8');
+    }
+
+    for (const c of analysis.conflicts) {
+      g.save();
+      g.strokeStyle = '#ef4444'; g.fillStyle = 'rgba(239, 68, 68, .22)'; g.lineWidth = 2;
+      g.beginPath(); g.arc(c.x, c.y, 16, 0, TAU); g.fill(); g.stroke();
+      g.translate(c.x, c.y);
+      if (isVertical) g.rotate(Math.PI / 2);
+      g.font = '800 12px system-ui'; g.fillStyle = '#fca5a5'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText('!', 0, 0);
+      g.restore();
+    }
+  }
+
+  /* ============================================================================
+   * 9. APPLICATION STATE, COLLAPSIBLE DRAWERS & INTERACTIVE CONTROLS
+   * ========================================================================== */
+  const state = {
+    fleet: createCyclic32Fleet(),
+    usedIds: new Set(),
+    undoStack: [],
+    analysis: null,
+    selected: 0,
+    time: 0,
+    playing: false,
+    speed: 1,
+    vertical: true,
+    showSchematic: true,
+    showTrails: true,
+    showCraftNames: true,
+    editMode: null,
+    pendingNew: { type: 'J15', origin: 'deck', squadron: 1, slot: 1 },
+    hoverWorld: null,
+    zoom: 1, panX: 0, panY: 0, fitScale: 1, ox: 0, oy: 0, scale: 1
+  };
+
+  state.fleet.forEach(a => state.usedIds.add(a.id));
+
+  const deckCanvas = document.getElementById('deckCanvas');
+  const dCtx = deckCanvas.getContext('2d');
+  const ganttCanvas = document.getElementById('ganttCanvas');
+  const gCtx = ganttCanvas.getContext('2d');
+
+  const menuDrawer = document.getElementById('menuDrawer');
+  const sidebarEl = document.getElementById('sidebar');
+  const sidebarBackdrop = document.getElementById('sidebarBackdrop');
+  const timelineEl = document.getElementById('timeline');
+  const btnToggleMenu = document.getElementById('btnToggleMenu');
+  const btnToggleInspector = document.getElementById('btnToggleInspector');
+  const btnToggleGantt = document.getElementById('btnToggleGantt');
+
+  let oceanTex = null;
+  const carrierArt = renderCarrierStatic();
+  let toastTimer = null;
+
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg; el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+  }
+
+  const MAX_UNDO_STEPS = 60;
+  function updateUndoUI() {
+    const btn = document.getElementById('btnUndoStep');
+    if (!btn) return;
+    const n = state.undoStack.length;
+    btn.disabled = n === 0;
+    btn.textContent = n > 0 ? `↶ 撤销(${n})` : '↶ 撤销';
+    btn.classList.toggle('active', n > 0);
+  }
+
+  function pushUndo(label = '路径修改') {
+    state.undoStack.push({
+      fleet: JSON.parse(JSON.stringify(state.fleet)),
+      selected: state.selected,
+      label
+    });
+    if (state.undoStack.length > MAX_UNDO_STEPS) state.undoStack.shift();
+    updateUndoUI();
+  }
+
+  function performUndo() {
+    if (state.undoStack.length === 0) {
+      showToast('暂无可撤回的路径修改记录');
+      return;
+    }
+    const snap = state.undoStack.pop();
+    state.fleet = snap.fleet;
+    state.selected = state.fleet.length ? clamp(snap.selected, 0, state.fleet.length - 1) : -1;
+    recompute();
+    updateUndoUI();
+    showToast(`↶ 已退回上一步：${snap.label}`);
+  }
+
+  function setMenuOpen(open) {
+    menuDrawer.classList.toggle('open', open);
+    btnToggleMenu.classList.toggle('active', open);
+    if (open) setSidebarOpen(false);
+  }
+
+  function setSidebarOpen(open) {
+    sidebarEl.classList.toggle('open', open);
+    sidebarBackdrop.classList.toggle('open', open);
+    btnToggleInspector.classList.toggle('active', open);
+    if (open) setMenuOpen(false);
+  }
+
+  function setGanttOpen(open) {
+    timelineEl.classList.toggle('expanded', open);
+    btnToggleGantt.classList.toggle('active', open);
+    btnToggleGantt.textContent = open ? '▼ 收起' : '▲ 甘特图';
+    resizeCanvases();
+  }
+
+  btnToggleMenu.addEventListener('click', () => setMenuOpen(!menuDrawer.classList.contains('open')));
+  document.getElementById('btnCloseMenu').addEventListener('click', () => setMenuOpen(false));
+  btnToggleInspector.addEventListener('click', () => setSidebarOpen(!sidebarEl.classList.contains('open')));
+  document.getElementById('btnCloseSidebar').addEventListener('click', () => setSidebarOpen(false));
+  sidebarBackdrop.addEventListener('click', () => setSidebarOpen(false));
+  document.getElementById('quickCraftChip').addEventListener('click', () => setSidebarOpen(!sidebarEl.classList.contains('open')));
+  btnToggleGantt.addEventListener('click', () => setGanttOpen(!timelineEl.classList.contains('expanded')));
+
+  function setEditMode(mode) {
+    state.editMode = mode;
+    const banner = document.getElementById('modeBanner');
+    const txt = document.getElementById('modeBannerText');
+    const undoBtn = document.getElementById('btnModeUndo');
+    if (!mode) {
+      banner.classList.remove('show');
+      undoBtn.style.display = 'none';
+    } else if (mode === 'placeNew') {
+      const sq = clamp(Math.round(Number(state.pendingNew.squadron) || 1), 1, 99);
+      const sl = clamp(Math.round(Number(state.pendingNew.slot) || 1), 1, 99);
+      const cs = formatFormationCallsign(sq, state.pendingNew.type, sl);
+      txt.textContent = `点选甲板放置 第${sq}编队 第${sl}架 ${AircraftSpec[state.pendingNew.type].code} (${cs})`;
+      banner.classList.add('show');
+      undoBtn.style.display = 'none';
+      setSidebarOpen(false);
+    } else if (mode === 'editOut') {
+      const ac = state.fleet[state.selected];
+      txt.textContent = `编辑【${ac.id}】出动折线：点甲板加拐点，点起飞位吸附`;
+      banner.classList.add('show');
+      undoBtn.style.display = 'inline-flex';
+      setSidebarOpen(false);
+    } else if (mode === 'editRet') {
+      const ac = state.fleet[state.selected];
+      const isHelo = AircraftSpec[ac.type].mode === 'helo';
+      txt.textContent = isHelo
+        ? `编辑【${ac.id}】返航：点 H1–H4 切换降落点/原地停稳，点甲板加拐点或点 L1/L2 入库`
+        : (ac.origin === 'deck'
+          ? `编辑【${ac.id}】返航折线：点初始位留舰，或点 L1/L2 入库`
+          : `编辑【${ac.id}】返航折线：点甲板加拐点，点 L1/L2 入库`);
+      banner.classList.add('show');
+      undoBtn.style.display = 'inline-flex';
+      setSidebarOpen(false);
+    }
+    deckCanvas.classList.toggle('editing', Boolean(mode));
+    renderInspector();
+    renderDeck();
+  }
+
+  document.getElementById('btnUndoStep').addEventListener('click', performUndo);
+  document.getElementById('btnModeUndo').addEventListener('click', () => {
+    if (state.undoStack.length > 0) { performUndo(); return; }
+    if (state.editMode === 'editOut') document.getElementById('btnUndoOut').click();
+    else if (state.editMode === 'editRet') document.getElementById('btnUndoRet').click();
+  });
+
+  function formatFormationCallsign(squadron, type, slot) {
+    const sq = clamp(Math.round(Number(squadron) || 1), 1, 99);
+    const sl = clamp(Math.round(Number(slot) || 1), 1, 99);
+    const prefix = type === 'KJ600' ? 'KJ600' : type;
+    return `S${sq}-${prefix}-${String(sl).padStart(2, '0')}`;
+  }
+
+  function isCallsignUsed(cs) {
+    return state.usedIds.has(cs) || state.fleet.some(a => a.id === cs);
+  }
+
+  function nextAvailableSlot(squadron, type) {
+    const sq = clamp(Math.round(Number(squadron) || 1), 1, 99);
+    let sl = 1;
+    while (sl <= 99 && isCallsignUsed(formatFormationCallsign(sq, type, sl))) sl++;
+    return sl;
+  }
+
+  function syncAddPanelFormation(autoSlot = false) {
+    const sq = clamp(Math.round(Number(state.pendingNew.squadron) || 1), 1, 99);
+    state.pendingNew.squadron = sq;
+    const nextSl = nextAvailableSlot(sq, state.pendingNew.type);
+    if (autoSlot) {
+      state.pendingNew.slot = Math.min(99, nextSl);
+    } else {
+      state.pendingNew.slot = clamp(Math.round(Number(state.pendingNew.slot) || 1), 1, 99);
+    }
+    const sl = state.pendingNew.slot;
+    const cs = formatFormationCallsign(sq, state.pendingNew.type, sl);
+    const exhausted = nextSl > 99;
+    const dup = exhausted || isCallsignUsed(cs);
+
+    const sqIn = document.getElementById('newSquadronInput');
+    const slIn = document.getElementById('newSlotInput');
+    if (sqIn && document.activeElement !== sqIn) sqIn.value = String(sq);
+    if (slIn && document.activeElement !== slIn) slIn.value = String(sl);
+    document.querySelectorAll('#newSqBtns .seg-btn').forEach(b => {
+      b.classList.toggle('active', Number(b.dataset.sq) === sq);
+    });
+    const codeEl = document.getElementById('newFormCode');
+    const descEl = document.getElementById('newFormDesc');
+    const stEl = document.getElementById('newFormStatus');
+    const prevEl = document.getElementById('newFormPreview');
+    const confirmBtn = document.getElementById('btnConfirmAdd');
+    if (codeEl) codeEl.textContent = cs;
+    if (descEl) descEl.textContent = `第${sq}编队 · 第${sl}架 ${AircraftSpec[state.pendingNew.type].code}`;
+    if (stEl) {
+      stEl.textContent = exhausted
+        ? '本编队该机型编号已满'
+        : (dup ? `已使用 · 点此跳至#${nextSl}` : '可用');
+    }
+    if (prevEl) {
+      prevEl.classList.toggle('dup', dup);
+      prevEl.dataset.nextSlot = exhausted ? '' : String(nextSl);
+    }
+    if (confirmBtn) confirmBtn.disabled = dup;
+  }
+
+  function pickColor(type) {
+    return AircraftSpec[type].color;
+  }
+
+  function addNewAircraft(type, origin, pos = null, squadron = null, slot = null) {
+    const sq = clamp(Math.round(Number(squadron ?? state.pendingNew.squadron) || 1), 1, 99);
+    let sl = clamp(Math.round(Number(slot ?? state.pendingNew.slot) || 1), 1, 99);
+    let id = formatFormationCallsign(sq, type, sl);
+    if (isCallsignUsed(id)) {
+      const nextSl = nextAvailableSlot(sq, type);
+      if (nextSl > 99) {
+        showToast(`第${sq}编队 ${AircraftSpec[type].code} 编号已达上限，请切换编队号`);
+        return;
+      }
+      sl = nextSl;
+      id = formatFormationCallsign(sq, type, sl);
+    }
+    state.usedIds.add(id);
+    const ac = {
+      id, type, color: pickColor(type),
+      squadron: sq,
+      slot: sl,
+      origin,
+      startPos: pos ? { x: Math.round(pos.x), y: Math.round(pos.y), a: 0 } : { x: 420, y: 270, a: 0 },
+      startFold: true,
+      outWaypoints: [],
+      station: null,
+      retWaypoints: [],
+      returnTarget: null,
+      delay: Math.min(50, Math.round(state.fleet.length * 4)),
+      airTime: 22
+    };
+    state.fleet.push(ac);
+    state.selected = state.fleet.length - 1;
+    state.time = 0;
+    state.playing = false;
+    document.getElementById('btnPlay').textContent = '▶ 播放';
+    recompute();
+    syncAddPanelFormation(true);
+    setEditMode('editOut');
+    showToast(`已加入 ${id}（第${sq}编队 第${sl}架 ${AircraftSpec[type].code}），请点选出动路径并吸附起飞位`);
+  }
+
+  function recompute() {
+    state.selected = state.fleet.length ? clamp(state.selected, 0, state.fleet.length - 1) : -1;
+    state.analysis = analyzeSchedule(state.fleet);
+    if (state.time > state.analysis.duration) state.time = state.analysis.duration;
+    updateStatusUI();
+    renderInspector();
+    resizeGanttCanvas();
+    renderGantt();
+    renderDeck();
+  }
+
+  function formatTime(sec) {
+    const m = Math.floor(sec / 60), s = sec % 60;
+    return `${String(m).padStart(2, '0')}:${s < 10 ? '0' : ''}${s.toFixed(1)}`;
+  }
+
+  function updateStatusUI() {
+    const pill = document.getElementById('statusPill');
+    const txt = document.getElementById('statusText');
+    const card = document.getElementById('conflictCard');
+    const list = document.getElementById('conflictList');
+    const { conflicts, closedCount, plans } = state.analysis;
+    const total = plans.length;
+    const unclosed = total - closedCount;
+
+    if (total === 0) {
+      pill.className = 'status-pill warn';
+      txt.textContent = '空甲板 · 待部署';
+      card.style.display = 'none';
+    } else if (conflicts.length > 0) {
+      pill.className = 'status-pill err';
+      txt.textContent = `${conflicts.length} 冲突 · ${closedCount}/${total}`;
+      card.style.display = 'flex';
+      list.innerHTML = '';
+      conflicts.forEach(c => {
+        const div = document.createElement('div');
+        div.className = 'conflict-item';
+        div.textContent = c.msg;
+        div.addEventListener('click', () => {
+          state.playing = false;
+          document.getElementById('btnPlay').textContent = '▶ 播放';
+          state.time = c.t;
+          setSidebarOpen(false);
+          renderDeck(); renderGantt(); updateClock();
+        });
+        list.appendChild(div);
+      });
+    } else if (unclosed > 0) {
+      pill.className = 'status-pill warn';
+      txt.textContent = `闭环 ${closedCount}/${total} · ${unclosed} 未闭环`;
+      card.style.display = 'none';
+    } else {
+      pill.className = 'status-pill';
+      txt.textContent = `闭环 ${closedCount}/${total} · 0 冲突`;
+      card.style.display = 'none';
+    }
+    updateClock();
+  }
+
+  document.getElementById('statusPill').addEventListener('click', () => {
+    setSidebarOpen(true);
+  });
+
+  function updateClock() {
+    document.getElementById('clockDisplay').textContent =
+      `${formatTime(state.time)} / ${formatTime(state.analysis.duration)}`;
+    const plan = state.analysis.plans[state.selected];
+    const phaseLabel = plan ? evaluatePose(plan, state.time).phaseLabel : '空甲板';
+    document.getElementById('activePhaseTag').textContent = phaseLabel;
+    const qcDot = document.getElementById('quickCraftDot');
+    const qcLbl = document.getElementById('quickCraftLabel');
+    if (plan) {
+      qcDot.style.background = plan.ac.color;
+      qcLbl.textContent = `${plan.ac.id} · ${phaseLabel}`;
+    } else {
+      qcDot.style.background = '#64748b';
+      qcLbl.textContent = '空甲板 · 点此添加';
+    }
+  }
+
+  function renderInspector() {
+    document.getElementById('fleetCountTitle').textContent = `舰载机编队 (${state.fleet.length}架)`;
+    const tabs = document.getElementById('craftTabs');
+    tabs.innerHTML = '';
+    state.analysis.plans.forEach((plan, idx) => {
+      const ac = plan.ac;
+      const btn = document.createElement('button');
+      btn.className = 'craft-tab' + (idx === state.selected ? ' active' : '') + (!plan.isClosed ? ' unclosed' : '');
+      const originTag = ac.origin === 'deck' ? '甲板' : ac.origin;
+      const stTag = ac.station
+        ? ((AircraftSpec[ac.type].mode === 'helo' && ac.landStation && ac.landStation !== ac.station) ? `${ac.station}/${ac.landStation}` : ac.station)
+        : '未设';
+      const loopHtml = plan.isClosed
+        ? (ac.returnTarget === 'spot' ? '<span class="loop-tag ok">异位</span>' : '<span class="loop-tag ok">闭环</span>')
+        : '<span class="loop-tag warn">未闭环</span>';
+      const retTag = ac.returnTarget === 'origin' ? '原位' : (ac.returnTarget === 'spot' ? '异位停泊' : (ac.returnTarget || '待闭合'));
+      const formPrefix = (ac.squadron != null && ac.slot != null) ? `${ac.squadron}编#${ac.slot} · ` : '';
+      btn.innerHTML = `<div class="craft-tab-head"><span style="display:flex;align-items:center;gap:4px;"><span class="craft-dot" style="background:${ac.color}"></span>${ac.id}</span>${loopHtml}</div>` +
+        `<div class="craft-tab-sub">${formPrefix}${originTag} → ${stTag} → ${retTag}</div>`;
+      btn.addEventListener('click', () => {
+        state.selected = idx;
+        renderInspector(); renderGantt(); renderDeck(); updateClock();
+      });
+      tabs.appendChild(btn);
+    });
+
+    const craftCard = document.getElementById('craftCard');
+    const emptyCard = document.getElementById('emptyCard');
+    if (state.fleet.length === 0 || state.selected < 0 || state.selected >= state.fleet.length) {
+      craftCard.style.display = 'none';
+      emptyCard.style.display = 'flex';
+      return;
+    }
+    craftCard.style.display = 'flex';
+    emptyCard.style.display = 'none';
+
+    const plan = state.analysis.plans[state.selected];
+    const ac = plan.ac, spec = plan.spec;
+    document.getElementById('selCraftHeader').textContent = (ac.squadron != null && ac.slot != null)
+      ? `${ac.id} · 第${ac.squadron}编队 第${ac.slot}架 ${spec.code}`
+      : `${ac.id} · ${spec.name}`;
+
+    const lb = document.getElementById('loopBanner');
+    lb.className = 'loop-banner ' + (plan.isClosed ? 'ok' : 'warn');
+    document.getElementById('loopBannerMsg').textContent = (plan.isClosed ? '✓ ' : '⚠ ') + plan.loopMessage;
+    document.getElementById('btnAutoClose').style.display = plan.isClosed ? 'none' : 'inline-flex';
+
+    const degVal = Math.round(ac.startPos.a * DEG);
+    document.getElementById('originDesc').textContent = ac.origin === 'deck'
+      ? `甲板任意位置 · ${degVal}°`
+      : Deck.elevators[ac.origin].name;
+    document.querySelectorAll('#originBtns .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.origin === ac.origin));
+
+    const stBox = document.getElementById('stationBtns');
+    stBox.className = 'seg-group' + (spec.stations.length === 4 ? ' four' : '');
+    stBox.innerHTML = '';
+    spec.stations.forEach(sid => {
+      const st = Deck.stations[sid];
+      const b = document.createElement('button');
+      b.className = 'seg-btn' + (ac.station === sid ? ' active' : '');
+      b.textContent = sid; b.title = st.label;
+      b.addEventListener('click', () => {
+        if (ac.station === sid) return;
+        pushUndo('切换起飞站位');
+        ac.station = sid;
+        recompute();
+        showToast(`${ac.id} 起飞站位已锁定 → ${st.label}`);
+      });
+      stBox.appendChild(b);
+    });
+    document.getElementById('stationDesc').textContent = ac.station ? Deck.stations[ac.station].short : '未连接';
+
+    const landField = document.getElementById('landStationField');
+    if (spec.mode === 'helo') {
+      landField.style.display = 'flex';
+      const curLandId = ac.landStation || ac.station;
+      const landBox = document.getElementById('landStationBtns');
+      landBox.innerHTML = '';
+      spec.stations.forEach(hid => {
+        const hst = Deck.stations[hid];
+        const b = document.createElement('button');
+        b.className = 'seg-btn' + (curLandId === hid ? ' active' : '');
+        b.textContent = hid; b.title = hst.label;
+        b.addEventListener('click', () => {
+          if ((ac.landStation || ac.station) === hid) return;
+          pushUndo('切换直升机降落点位');
+          ac.landStation = hid;
+          if (!ac.station) ac.station = hid;
+          recompute();
+          showToast(`${ac.id} 降落点位已切换 → ${hst.label}`);
+        });
+        landBox.appendChild(b);
+      });
+      document.getElementById('landStationDesc').textContent = curLandId && Deck.stations[curLandId] ? Deck.stations[curLandId].short : '同起飞位';
+    } else {
+      landField.style.display = 'none';
+    }
+
+    document.getElementById('outEstVal').textContent =
+      `${plan.outMotion.totalTime.toFixed(1)}s · ${Math.round(plan.outMotion.totalDistM)}m · 转${Math.round(plan.outMotion.totalTurnDeg)}°`;
+    document.getElementById('retEstVal').textContent = plan.retMotion
+      ? `${plan.retMotion.totalTime.toFixed(1)}s · ${Math.round(plan.retMotion.totalDistM)}m · 转${Math.round(plan.retMotion.totalTurnDeg)}°`
+      : '待连接起飞位';
+
+    document.getElementById('btnEditOut').classList.toggle('active', state.editMode === 'editOut');
+    document.getElementById('btnEditRet').classList.toggle('active', state.editMode === 'editRet');
+    document.getElementById('btnEditRet').disabled = !ac.station;
+    const lockSpotBtn = document.getElementById('btnLockRetSpot');
+    const canStayAtHeloLand = spec.mode === 'helo' && Boolean(ac.station) && ac.retWaypoints.length === 0;
+    lockSpotBtn.disabled = !ac.station || (spec.mode !== 'helo' && ac.retWaypoints.length === 0);
+    lockSpotBtn.textContent = canStayAtHeloLand ? '在降落点原地停稳' : '锁定末点为异位停机位';
+
+    const delaySlider = document.getElementById('delaySlider');
+    delaySlider.value = ac.delay;
+    const delayInput = document.getElementById('delayInput');
+    if (document.activeElement !== delayInput) delayInput.value = ac.delay;
+    document.getElementById('airSlider').value = ac.airTime;
+    const airInput = document.getElementById('airInput');
+    if (document.activeElement !== airInput) airInput.value = ac.airTime;
+
+    document.getElementById('btnRotateCCW').disabled = ac.origin !== 'deck';
+    document.getElementById('btnRotateCW').disabled = ac.origin !== 'deck';
+    document.getElementById('btnFold').disabled = ac.origin !== 'deck';
+    document.getElementById('btnDeleteCraft').disabled = false;
+  }
+
+  /* ============================================================================
+   * 10. CANVAS SIZING, VERTICAL/HORIZONTAL VIEWPORT & TOUCH/POINTER INTERACTION
+   * ========================================================================== */
+  function resizeGanttCanvas() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const wrap = document.getElementById('ganttWrap');
+    const r = wrap.getBoundingClientRect();
+    if (r.width <= 0 || r.height <= 0) return;
+    const minH = 24 + state.fleet.length * 31 + 6;
+    const targetH = Math.max(r.height, minH);
+    ganttCanvas.style.height = targetH + 'px';
+    ganttCanvas.width = Math.max(1, Math.floor(r.width * dpr));
+    ganttCanvas.height = Math.max(1, Math.floor(targetH * dpr));
+  }
+
+  function resizeCanvases() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const stageRect = document.getElementById('stage').getBoundingClientRect();
+    deckCanvas.width = Math.max(1, Math.floor(stageRect.width * dpr));
+    deckCanvas.height = Math.max(1, Math.floor(stageRect.height * dpr));
+    oceanTex = renderOceanTexture(
+      Math.max(240, Math.floor(stageRect.width * 0.65)),
+      Math.max(240, Math.floor(stageRect.height * 0.65))
+    );
+    state.fitScale = state.vertical
+      ? Math.min(stageRect.width / 430, stageRect.height / 1280)
+      : Math.min(stageRect.width / 1320, stageRect.height / 430);
+    updateViewport();
+    resizeGanttCanvas();
+    renderDeck();
+    renderGantt();
+  }
+
+  function updateViewport() {
+    const stageRect = document.getElementById('stage').getBoundingClientRect();
+    state.scale = state.fitScale * state.zoom;
+    state.ox = stageRect.width / 2 + state.panX;
+    state.oy = stageRect.height / 2 + state.panY;
+    document.getElementById('zoomLabel').textContent = Math.round(state.zoom * 100) + '%';
+  }
+
+  function screenToWorld(clientX, clientY) {
+    const r = deckCanvas.getBoundingClientRect();
+    const dx = (clientX - r.left - state.ox) / state.scale;
+    const dy = (clientY - r.top - state.oy) / state.scale;
+    if (state.vertical) {
+      return { x: 600 - dy, y: 196 + dx };
+    }
+    return { x: 600 + dx, y: 196 + dy };
+  }
+
+  function renderDeck() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const W = deckCanvas.width / dpr, H = deckCanvas.height / dpr;
+    dCtx.save();
+    dCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (oceanTex) dCtx.drawImage(oceanTex, 0, 0, W, H);
+    const vig = dCtx.createRadialGradient(W / 2, H / 2, W * 0.15, W / 2, H / 2, Math.max(W, H) * 0.72);
+    vig.addColorStop(0, 'rgba(0,0,0,0)'); vig.addColorStop(1, 'rgba(2,12,24,.52)');
+    dCtx.fillStyle = vig; dCtx.fillRect(0, 0, W, H);
+
+    dCtx.translate(state.ox, state.oy);
+    dCtx.scale(state.scale, state.scale);
+    if (state.vertical) dCtx.rotate(-Math.PI / 2);
+    dCtx.translate(-600, -196);
+
+    dCtx.drawImage(carrierArt.canvas, -carrierArt.padX, -carrierArt.padY, carrierArt.width, carrierArt.height);
+
+    const poses = state.analysis.plans.map(p => evaluatePose(p, state.time));
+    SoundFX.onFrame(state.analysis.plans, poses);
+    drawDynamicDeckElements(dCtx, poses, state.time, state.vertical);
+    drawSchematicAndPaths(dCtx, state.analysis, state.selected, state.showTrails, state.showSchematic, state.editMode, state.hoverWorld, performance.now() / 1000, state.vertical);
+
+    const count = Math.min(state.fleet.length, poses.length);
+    const order = Array.from({ length: count }, (_, i) => i).sort((a, b) => {
+      const dl = ((poses[a] && poses[a].lift) || 0) - ((poses[b] && poses[b].lift) || 0);
+      if (Math.abs(dl) > 1e-4) return dl;
+      if (a === state.selected) return 1;
+      if (b === state.selected) return -1;
+      return a - b;
+    });
+    // Layer 1: unselected aircraft bodies
+    for (const idx of order) {
+      if (idx === state.selected) continue;
+      drawAircraftModel(dCtx, state.fleet[idx], poses[idx], state.time, false, state.vertical);
+    }
+    // Layer 2: unselected aircraft labels
+    if (state.showCraftNames) {
+      for (const idx of order) {
+        if (idx === state.selected) continue;
+        drawAircraftLabel(dCtx, state.fleet[idx], poses[idx], false, state.vertical);
+      }
+    }
+    // Layer 3 & 4: selected aircraft body + label always on the very top
+    if (state.selected >= 0 && state.selected < count) {
+      drawAircraftModel(dCtx, state.fleet[state.selected], poses[state.selected], state.time, true, state.vertical);
+      if (state.showCraftNames) {
+        drawAircraftLabel(dCtx, state.fleet[state.selected], poses[state.selected], true, state.vertical);
+      }
+    }
+    dCtx.restore();
+  }
+
+  const activePointers = new Map();
+  let pinchStart = null;
+  let deckDrag = null;
+
+  deckCanvas.addEventListener('pointerdown', e => {
+    deckCanvas.setPointerCapture(e.pointerId);
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (activePointers.size === 2) {
+      deckDrag = null;
+      deckCanvas.classList.remove('dragging');
+      const pts = Array.from(activePointers.values());
+      const r = deckCanvas.getBoundingClientRect();
+      const cx = (pts[0].x + pts[1].x) / 2, cy = (pts[0].y + pts[1].y) / 2;
+      const midX = cx - r.left - r.width / 2;
+      const midY = cy - r.top - r.height / 2;
+      pinchStart = {
+        dist: Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y),
+        zoom: state.zoom,
+        worldOffX: (midX - state.panX) / state.zoom,
+        worldOffY: (midY - state.panY) / state.zoom
+      };
+      return;
+    }
+    if (activePointers.size > 2) return;
+
+    const w = screenToWorld(e.clientX, e.clientY);
+    const inHull = pointInPoly(w.x, w.y, Deck.outline);
+    const validDeck = inHull && !pointInPoly(w.x, w.y, Deck.island);
+
+    if (state.editMode === 'placeNew') {
+      if (!inHull) {
+        deckDrag = { type: 'oceanPan', sx: e.clientX, sy: e.clientY, px: state.panX, py: state.panY, moved: false };
+        deckCanvas.classList.add('dragging');
+        return;
+      }
+      if (!validDeck) { showToast('请在飞行甲板有效区域（非舰岛）点击落位'); return; }
+      addNewAircraft(state.pendingNew.type, 'deck', w, state.pendingNew.squadron, state.pendingNew.slot);
+      return;
+    }
+
+    const selAc = state.fleet[state.selected] || null;
+    const selPlan = state.analysis.plans[state.selected] || null;
+
+    if (selAc && selPlan && state.editMode === 'editOut') {
+      for (const sid of selPlan.spec.stations) {
+        const st = Deck.stations[sid];
+        if (dist(w, st) < 30) {
+          pushUndo('吸附起飞站位');
+          selAc.station = sid;
+          recompute();
+          setEditMode(selAc.returnTarget ? null : 'editRet');
+          showToast(`${selAc.id} 已吸附起飞位 ${sid}！${selAc.returnTarget ? '' : '请继续规划返航闭环路径'}`);
+          return;
+        }
+      }
+      if (!inHull) {
+        deckDrag = { type: 'oceanPan', sx: e.clientX, sy: e.clientY, px: state.panX, py: state.panY, moved: false };
+        deckCanvas.classList.add('dragging');
+        return;
+      }
+      if (!validDeck) { showToast('请在飞行甲板有效区域内点击添加拐点'); return; }
+      pushUndo('添加出动拐点');
+      selAc.outWaypoints.push({ x: Math.round(w.x), y: Math.round(w.y) });
+      recompute();
+      return;
+    }
+
+    if (selAc && selPlan && state.editMode === 'editRet') {
+      if (selPlan.spec.mode === 'helo' && selAc.retWaypoints.length === 0) {
+        const curLandId = selAc.landStation || selAc.station;
+        for (const hid of selPlan.spec.stations) {
+          const hst = Deck.stations[hid];
+          if (dist(w, hst) < 30) {
+            if (hid !== curLandId) {
+              pushUndo(`切换降落点位至 ${hid}`);
+              selAc.landStation = hid;
+              recompute();
+              showToast(`${selAc.id} 降落点已设为 ${hid}；再点 ${hid} 原地停稳，或继续点甲板规划滑行`);
+              return;
+            } else {
+              pushUndo(`在 ${hid} 降落点原地停稳`);
+              selAc.returnTarget = 'spot';
+              selAc.returnPos = { x: hst.x, y: hst.y, a: hst.a };
+              recompute();
+              setEditMode(null);
+              showToast(`✓ ${selAc.id} 已锁定在 ${hid} 降落点原地停稳`);
+              return;
+            }
+          }
+        }
+      }
+      for (const eid of ['L1', 'L2']) {
+        const ev = Deck.elevators[eid];
+        if (dist(w, { x: ev.cx, y: ev.cy }) < 38) {
+          pushUndo(`吸附 ${eid} 返航入库`);
+          selAc.returnTarget = eid;
+          recompute();
+          setEditMode(null);
+          showToast(`✓ ${selAc.id} 已吸附 ${eid} 升降机入库，完成闭环！`);
+          return;
+        }
+      }
+      if (!selPlan.fromHangar && dist(w, selAc.startPos) < 30) {
+        pushUndo('返航回到原位');
+        selAc.returnTarget = 'origin';
+        recompute();
+        setEditMode(null);
+        showToast(`✓ ${selAc.id} 已回到初始停机位留舰，完成闭环！`);
+        return;
+      }
+      if (!inHull) {
+        deckDrag = { type: 'oceanPan', sx: e.clientX, sy: e.clientY, px: state.panX, py: state.panY, moved: false };
+        deckCanvas.classList.add('dragging');
+        return;
+      }
+      if (!validDeck) { showToast('请在飞行甲板有效区域内点击添加返航拐点'); return; }
+      pushUndo('添加返航拐点');
+      selAc.retWaypoints.push({ x: Math.round(w.x), y: Math.round(w.y) });
+      recompute();
+      return;
+    }
+
+    // Outside carrier hull: always enable clean one-handed ocean panning
+    if (!inHull) {
+      deckDrag = { type: 'pan', sx: e.clientX, sy: e.clientY, px: state.panX, py: state.panY };
+      deckCanvas.classList.add('dragging');
+      return;
+    }
+
+    if (selAc && !state.editMode) {
+      for (let wi = 0; wi < selAc.outWaypoints.length; wi++) {
+        if (dist(w, selAc.outWaypoints[wi]) < 18 / state.zoom) {
+          deckDrag = { type: 'outWp', idx: wi }; return;
+        }
+      }
+      for (let wi = 0; wi < selAc.retWaypoints.length; wi++) {
+        if (dist(w, selAc.retWaypoints[wi]) < 18 / state.zoom) {
+          deckDrag = { type: 'retWp', idx: wi }; return;
+        }
+      }
+    }
+
+    const poses = state.analysis.plans.map(p => evaluatePose(p, state.time));
+    for (let i = state.fleet.length - 1; i >= 0; i--) {
+      const p = poses[i];
+      if (!p.visible) continue;
+      if (dist(w, p) < 30) {
+        state.selected = i;
+        renderInspector(); renderGantt(); renderDeck(); updateClock();
+        if (state.fleet[i].origin === 'deck' && state.time <= state.fleet[i].delay + 0.1) {
+          deckDrag = { type: 'craft', idx: i, dx: state.fleet[i].startPos.x - w.x, dy: state.fleet[i].startPos.y - w.y };
+        }
+        return;
+      }
+    }
+
+    deckDrag = { type: 'pan', sx: e.clientX, sy: e.clientY, px: state.panX, py: state.panY };
+    deckCanvas.classList.add('dragging');
+  });
+
+  deckCanvas.addEventListener('pointermove', e => {
+    if (activePointers.has(e.pointerId)) {
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    }
+    if (activePointers.size === 2 && pinchStart) {
+      const pts = Array.from(activePointers.values());
+      const d = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      const r = deckCanvas.getBoundingClientRect();
+      const cx = (pts[0].x + pts[1].x) / 2, cy = (pts[0].y + pts[1].y) / 2;
+      const midX = cx - r.left - r.width / 2;
+      const midY = cy - r.top - r.height / 2;
+      // Smoothly damped pinch sensitivity (exponent 0.52) anchored at finger midpoint
+      const baseDist = Math.max(pinchStart.dist, 44);
+      const deltaDist = d - pinchStart.dist;
+      const rawRatio = Math.max(0.2, (baseDist + deltaDist) / baseDist);
+      const dampedRatio = Math.pow(rawRatio, 0.52);
+      const nextZoom = clamp(pinchStart.zoom * dampedRatio, 0.65, 3.6);
+      state.zoom = nextZoom;
+      state.panX = midX - pinchStart.worldOffX * nextZoom;
+      state.panY = midY - pinchStart.worldOffY * nextZoom;
+      updateViewport(); renderDeck();
+      return;
+    }
+
+    state.hoverWorld = screenToWorld(e.clientX, e.clientY);
+    if (!deckDrag) {
+      if (state.editMode) renderDeck();
+      return;
+    }
+    if (deckDrag.type === 'pan' || deckDrag.type === 'oceanPan') {
+      const dx = e.clientX - deckDrag.sx, dy = e.clientY - deckDrag.sy;
+      if (deckDrag.type === 'oceanPan' && Math.hypot(dx, dy) > 5) deckDrag.moved = true;
+      state.panX = deckDrag.px + dx;
+      state.panY = deckDrag.py + dy;
+      updateViewport(); renderDeck();
+    } else if (deckDrag.type === 'craft') {
+      const nx = clamp(state.hoverWorld.x + deckDrag.dx, 24, 1170);
+      const ny = clamp(state.hoverWorld.y + deckDrag.dy, 42, 340);
+      if (pointInPoly(nx, ny, Deck.outline) && !pointInPoly(nx, ny, Deck.island)) {
+        const rx = Math.round(nx), ry = Math.round(ny);
+        const sp = state.fleet[deckDrag.idx].startPos;
+        if (sp.x !== rx || sp.y !== ry) {
+          if (!deckDrag.pushedUndo) { pushUndo('拖动停机位置'); deckDrag.pushedUndo = true; }
+          sp.x = rx; sp.y = ry;
+          recompute();
+        }
+      }
+    } else if (deckDrag.type === 'outWp' || deckDrag.type === 'retWp') {
+      const w = state.hoverWorld;
+      if (pointInPoly(w.x, w.y, Deck.outline) && !pointInPoly(w.x, w.y, Deck.island)) {
+        const rx = Math.round(w.x), ry = Math.round(w.y);
+        const arr = deckDrag.type === 'outWp' ? state.fleet[state.selected].outWaypoints : state.fleet[state.selected].retWaypoints;
+        if (arr[deckDrag.idx].x !== rx || arr[deckDrag.idx].y !== ry) {
+          if (!deckDrag.pushedUndo) { pushUndo(deckDrag.type === 'outWp' ? '拖动出动拐点' : '拖动返航拐点'); deckDrag.pushedUndo = true; }
+          arr[deckDrag.idx] = { x: rx, y: ry };
+          recompute();
+        }
+      }
+    }
+  });
+
+  const endPointer = e => {
+    activePointers.delete(e.pointerId);
+    if (activePointers.size < 2) pinchStart = null;
+    if (activePointers.size === 0) {
+      if (deckDrag && deckDrag.type === 'oceanPan' && !deckDrag.moved && state.editMode) {
+        showToast('请在飞行甲板有效区域内点击，或按住海面拖动画面');
+      }
+      deckDrag = null;
+      deckCanvas.classList.remove('dragging');
+    }
+  };
+  deckCanvas.addEventListener('pointerup', endPointer);
+  deckCanvas.addEventListener('pointercancel', endPointer);
+  deckCanvas.addEventListener('pointerleave', () => { state.hoverWorld = null; if (state.editMode) renderDeck(); });
+
+  deckCanvas.addEventListener('dblclick', e => {
+    const w = screenToWorld(e.clientX, e.clientY);
+    const selAc = state.fleet[state.selected];
+    if (!selAc) return;
+    for (let wi = 0; wi < selAc.outWaypoints.length; wi++) {
+      if (dist(w, selAc.outWaypoints[wi]) < 18 / state.zoom) {
+        pushUndo('删除出动拐点');
+        selAc.outWaypoints.splice(wi, 1); recompute(); showToast('已删除出动拐点'); return;
+      }
+    }
+    for (let wi = 0; wi < selAc.retWaypoints.length; wi++) {
+      if (dist(w, selAc.retWaypoints[wi]) < 18 / state.zoom) {
+        pushUndo('删除返航拐点');
+        selAc.retWaypoints.splice(wi, 1); recompute(); showToast('已删除返航拐点'); return;
+      }
+    }
+  });
+
+  deckCanvas.addEventListener('wheel', e => {
+    e.preventDefault();
+    state.zoom = clamp(state.zoom * (e.deltaY < 0 ? 1.08 : 0.925), 0.65, 3.6);
+    updateViewport(); renderDeck();
+  }, { passive: false });
+
+  /* ============================================================================
+   * 11. SCROLLABLE MULTI-AIRCRAFT GANTT TIMELINE
+   * ========================================================================== */
+  const LABEL_W = 104;
+  const RULER_H = 22;
+
+  function renderGantt() {
+    if (!ganttCanvas.width || !ganttCanvas.height) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const W = ganttCanvas.width / dpr, H = ganttCanvas.height / dpr;
+    const dur = Math.max(45, state.analysis.duration + 2);
+    const trackW = Math.max(100, W - LABEL_W - 10);
+    const rowH = (H - RULER_H - 6) / Math.max(1, state.fleet.length);
+    const tToX = t => LABEL_W + (t / dur) * trackW;
+
+    gCtx.save();
+    gCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    gCtx.fillStyle = '#081523'; gCtx.fillRect(0, 0, W, H);
+
+    gCtx.fillStyle = '#0c1d2e'; gCtx.fillRect(0, 0, W, RULER_H);
+    gCtx.strokeStyle = '#1b354c'; gCtx.lineWidth = 1;
+    gCtx.beginPath(); gCtx.moveTo(0, RULER_H); gCtx.lineTo(W, RULER_H); gCtx.stroke();
+
+    const niceSteps = [5, 10, 15, 30, 60, 120, 300, 600, 900];
+    const targetTicks = Math.max(4, Math.floor(trackW / 60));
+    const step = niceSteps.find(st => st >= dur / targetTicks) || 900;
+    gCtx.font = '600 10px Menlo, monospace'; gCtx.textAlign = 'center'; gCtx.textBaseline = 'middle';
+    for (let s = 0; s <= dur; s += step) {
+      const x = tToX(s);
+      gCtx.strokeStyle = 'rgba(30, 59, 84, .6)';
+      gCtx.beginPath(); gCtx.moveTo(x, RULER_H); gCtx.lineTo(x, H); gCtx.stroke();
+      const lbl = (dur >= 300 && s >= 60 && s % 60 === 0) ? (s / 60) + 'm' : s + 's';
+      gCtx.fillStyle = '#7fa1be'; gCtx.fillText(lbl, x, RULER_H / 2);
+    }
+
+    if (state.fleet.length === 0) {
+      gCtx.font = '600 11.5px system-ui'; gCtx.fillStyle = '#64748b'; gCtx.textAlign = 'center'; gCtx.textBaseline = 'middle';
+      gCtx.fillText('当前甲板无舰载机 — 打开「调度」添加飞机或切换预设', W / 2, RULER_H + (H - RULER_H) / 2);
+    }
+    state.analysis.plans.forEach((plan, i) => {
+      const y = RULER_H + 3 + i * rowH;
+      const isSel = i === state.selected;
+      if (isSel) { gCtx.fillStyle = 'rgba(56, 189, 248, .09)'; gCtx.fillRect(0, y, W, rowH - 2); }
+
+      gCtx.fillStyle = plan.ac.color; gCtx.fillRect(4, y + 4, 3.5, rowH - 10);
+      gCtx.font = '700 10px Menlo, monospace'; gCtx.textAlign = 'left'; gCtx.textBaseline = 'middle';
+      gCtx.fillStyle = isSel ? '#ffffff' : '#cbd5e1';
+      gCtx.fillText(plan.ac.id, 11, y + rowH * 0.35);
+
+      gCtx.font = '600 8.5px system-ui';
+      gCtx.fillStyle = plan.isClosed ? '#4ade80' : '#fbbf24';
+      gCtx.fillText(plan.isClosed ? '● 已闭环' : '⚠ 未闭环', 11, y + rowH * 0.72);
+
+      for (const seg of plan.segments) {
+        const x1 = tToX(seg.start), x2 = tToX(seg.end), bw = Math.max(3, x2 - x1 - 1.5);
+        gCtx.fillStyle = seg.color;
+        gCtx.globalAlpha = seg.key === 'air' ? 0.5 : 0.92;
+        gCtx.beginPath();
+        gCtx.roundRect ? gCtx.roundRect(x1, y + 4, bw, rowH - 10, 4) : gCtx.rect(x1, y + 4, bw, rowH - 10);
+        gCtx.fill(); gCtx.globalAlpha = 1;
+        if (bw > 34) {
+          gCtx.font = '700 9px system-ui'; gCtx.textAlign = 'center'; gCtx.textBaseline = 'middle';
+          gCtx.fillStyle = seg.key === 'air' ? '#e2e8f0' : '#05111d';
+          gCtx.fillText(seg.label, x1 + bw / 2, y + rowH / 2 - 0.5);
+        }
+      }
+      if (!plan.isClosed) {
+        const xEnd = tToX(plan.tEnd);
+        gCtx.strokeStyle = '#fbbf24'; gCtx.lineWidth = 1.4; gCtx.setLineDash([4, 3]);
+        gCtx.strokeRect(xEnd + 2, y + 4, 42, rowH - 10); gCtx.setLineDash([]);
+        gCtx.font = '700 8.5px system-ui'; gCtx.fillStyle = '#fbbf24'; gCtx.textAlign = 'center';
+        gCtx.fillText('待闭合', xEnd + 23, y + rowH / 2);
+      }
+    });
+
+    for (const c of state.analysis.conflicts) {
+      gCtx.fillStyle = '#ef4444'; gCtx.beginPath(); gCtx.arc(tToX(c.t), RULER_H - 5, 4, 0, TAU); gCtx.fill();
+    }
+
+    const px = tToX(state.time);
+    gCtx.strokeStyle = '#f8fafc'; gCtx.lineWidth = 1.6;
+    gCtx.beginPath(); gCtx.moveTo(px, 0); gCtx.lineTo(px, H); gCtx.stroke();
+    gCtx.fillStyle = '#38bdf8';
+    gCtx.beginPath(); gCtx.moveTo(px - 5, 0); gCtx.lineTo(px + 5, 0); gCtx.lineTo(px, 8); gCtx.closePath(); gCtx.fill();
+    gCtx.restore();
+  }
+
+  let ganttDrag = null;
+  ganttCanvas.addEventListener('pointerdown', e => {
+    if (state.fleet.length === 0) return;
+    const r = ganttCanvas.getBoundingClientRect();
+    const x = e.clientX - r.left, y = e.clientY - r.top;
+    const dur = Math.max(45, state.analysis.duration + 2);
+    const trackW = Math.max(100, r.width - LABEL_W - 10);
+    const rowH = (r.height - RULER_H - 6) / state.fleet.length;
+    const isTouch = e.pointerType !== 'mouse';
+
+    let hitIdx = -1;
+    let onBar = false;
+    if (y > RULER_H) {
+      hitIdx = clamp(Math.floor((y - RULER_H - 3) / rowH), 0, state.fleet.length - 1);
+      if (x >= LABEL_W) {
+        const plan = state.analysis.plans[hitIdx];
+        const clickT = ((x - LABEL_W) / trackW) * dur;
+        if (clickT >= plan.tStart && clickT <= plan.tEnd) onBar = true;
+      }
+    }
+
+    if (isTouch) {
+      // Defer action until gesture direction is clear so vertical swipes scroll #ganttWrap smoothly
+      ganttDrag = {
+        type: 'pending',
+        pointerId: e.pointerId,
+        startClientX: e.clientX,
+        startClientY: e.clientY,
+        startX: x,
+        x, y,
+        left: r.left,
+        trackW, dur,
+        hitIdx,
+        onBar,
+        origDelay: hitIdx >= 0 ? state.fleet[hitIdx].delay : 0
+      };
+      return;
+    }
+
+    ganttCanvas.setPointerCapture(e.pointerId);
+    if (onBar && hitIdx >= 0) {
+      state.selected = hitIdx;
+      ganttDrag = { type: 'shift', idx: hitIdx, startX: x, origDelay: state.fleet[hitIdx].delay, trackW, dur };
+      renderInspector(); renderGantt(); renderDeck(); updateClock(); return;
+    }
+    if (x < LABEL_W && hitIdx >= 0) {
+      state.selected = hitIdx;
+      renderInspector(); renderGantt(); renderDeck(); updateClock(); return;
+    }
+    ganttDrag = { type: 'scrub', trackW, dur, left: r.left };
+    state.time = clamp(((x - LABEL_W) / trackW) * dur, 0, state.analysis.duration);
+    updateClock(); renderGantt(); renderDeck();
+  });
+
+  ganttCanvas.addEventListener('pointermove', e => {
+    if (!ganttDrag) return;
+    if (ganttDrag.type === 'pending') {
+      if (e.pointerId !== ganttDrag.pointerId) return;
+      const dx = e.clientX - ganttDrag.startClientX;
+      const dy = e.clientY - ganttDrag.startClientY;
+      // Vertical scroll intent: hand off cleanly to browser native pan-y scrolling
+      if (Math.abs(dy) > 7 && Math.abs(dy) >= Math.abs(dx)) {
+        ganttDrag = null;
+        return;
+      }
+      // Clear horizontal drag intent: lock into bar shift or timeline scrub
+      if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+        if (ganttDrag.onBar && ganttDrag.hitIdx >= 0) {
+          state.selected = ganttDrag.hitIdx;
+          ganttDrag = {
+            type: 'shift',
+            idx: ganttDrag.hitIdx,
+            startX: ganttDrag.startX,
+            origDelay: ganttDrag.origDelay,
+            trackW: ganttDrag.trackW,
+            dur: ganttDrag.dur
+          };
+          renderInspector();
+        } else if (ganttDrag.x >= LABEL_W || ganttDrag.y <= RULER_H) {
+          ganttDrag = {
+            type: 'scrub',
+            trackW: ganttDrag.trackW,
+            dur: ganttDrag.dur,
+            left: ganttDrag.left
+          };
+        } else {
+          ganttDrag = null;
+          return;
+        }
+      } else {
+        return;
+      }
+    }
+
+    if (ganttDrag.type === 'scrub') {
+      state.time = clamp(((e.clientX - ganttDrag.left - LABEL_W) / ganttDrag.trackW) * ganttDrag.dur, 0, state.analysis.duration);
+      updateClock(); renderGantt(); renderDeck();
+    } else if (ganttDrag.type === 'shift') {
+      const r = ganttCanvas.getBoundingClientRect();
+      const dt = ((e.clientX - r.left - ganttDrag.startX) / ganttDrag.trackW) * ganttDrag.dur;
+      const next = Math.round(clamp(ganttDrag.origDelay + dt, 0, 3600) * 2) / 2;
+      if (next !== state.fleet[ganttDrag.idx].delay) {
+        state.fleet[ganttDrag.idx].delay = next;
+        recompute();
+      }
+    }
+  });
+
+  ganttCanvas.addEventListener('pointerup', () => {
+    if (ganttDrag && ganttDrag.type === 'pending') {
+      if (ganttDrag.hitIdx >= 0 && (ganttDrag.x < LABEL_W || ganttDrag.onBar)) {
+        state.selected = ganttDrag.hitIdx;
+        renderInspector(); renderGantt(); renderDeck(); updateClock();
+      } else if (ganttDrag.x >= LABEL_W || ganttDrag.y <= RULER_H) {
+        state.time = clamp(((ganttDrag.x - LABEL_W) / ganttDrag.trackW) * ganttDrag.dur, 0, state.analysis.duration);
+        updateClock(); renderGantt(); renderDeck();
+      }
+    }
+    ganttDrag = null;
+  });
+  ganttCanvas.addEventListener('pointercancel', () => { ganttDrag = null; });
+
+  /* ============================================================================
+   * 12. BUTTONS, ORIENTATION TOGGLE, SAVES & ANIMATION LOOP
+   * ========================================================================== */
+  document.getElementById('btnPlay').addEventListener('click', () => {
+    state.playing = !state.playing;
+    if (state.playing && state.time >= state.analysis.duration - 0.05) state.time = 0;
+    document.getElementById('btnPlay').textContent = state.playing ? '⏸ 暂停' : '▶ 播放';
+  });
+  document.getElementById('btnStop').addEventListener('click', () => {
+    state.playing = false; state.time = 0;
+    document.getElementById('btnPlay').textContent = '▶ 播放';
+    updateClock(); renderGantt(); renderDeck();
+  });
+  const speeds = [0.5, 1, 2, 4];
+  document.getElementById('btnSpeed').addEventListener('click', () => {
+    state.speed = speeds[(speeds.indexOf(state.speed) + 1) % speeds.length];
+    document.getElementById('btnSpeed').textContent = state.speed.toFixed(1) + '×';
+  });
+  document.getElementById('btnOrient').addEventListener('click', e => {
+    state.vertical = !state.vertical;
+    state.zoom = 1; state.panX = 0; state.panY = 0;
+    e.currentTarget.classList.toggle('active', state.vertical);
+    e.currentTarget.textContent = state.vertical ? '竖屏航母' : '横屏航母';
+    resizeCanvases();
+    showToast(state.vertical ? '已切换为竖向航母视图（舰艏朝上）' : '已切换为横向航母视图（舰艏朝右）');
+  });
+  document.getElementById('btnSchematic').addEventListener('click', e => {
+    state.showSchematic = !state.showSchematic;
+    e.currentTarget.classList.toggle('active', state.showSchematic); renderDeck();
+  });
+  const stageHudEl = document.getElementById('stageHud');
+  document.getElementById('btnTrails').addEventListener('click', e => {
+    state.showTrails = !state.showTrails;
+    e.currentTarget.classList.toggle('active', state.showTrails);
+    if (stageHudEl) stageHudEl.style.display = state.showTrails ? 'flex' : 'none';
+    renderDeck();
+  });
+  document.getElementById('btnCraftNames').addEventListener('click', e => {
+    state.showCraftNames = !state.showCraftNames;
+    e.currentTarget.classList.toggle('active', state.showCraftNames);
+    renderDeck();
+    showToast(state.showCraftNames ? '已显示飞机名称' : '已隐藏飞机名称');
+  });
+  document.getElementById('btnSound').addEventListener('click', e => {
+    SoundFX.enabled = !SoundFX.enabled;
+    if (SoundFX.enabled) SoundFX.beep(520, 0.12, 'sine', 0.04);
+    e.currentTarget.textContent = SoundFX.enabled ? '音效: 开' : '音效: 关';
+    e.currentTarget.classList.toggle('active', SoundFX.enabled);
+  });
+  document.getElementById('btnReset').addEventListener('click', () => {
+    setMenuOpen(false);
+    loadFleetPreset(createDefaultFleet(), '已加载四机基础编队', 'btnReset');
+  });
+
+  document.getElementById('btnZoomIn').addEventListener('click', () => { state.zoom = clamp(state.zoom * 1.2, 0.7, 3.6); updateViewport(); renderDeck(); });
+  document.getElementById('btnZoomOut').addEventListener('click', () => { state.zoom = clamp(state.zoom / 1.2, 0.7, 3.6); updateViewport(); renderDeck(); });
+  document.getElementById('btnFit').addEventListener('click', () => { state.zoom = 1; state.panX = 0; state.panY = 0; updateViewport(); renderDeck(); });
+  document.getElementById('btnExitMode').addEventListener('click', () => setEditMode(null));
+
+  const addPanel = document.getElementById('addPanel');
+  const savePanel = document.getElementById('savePanel');
+  document.getElementById('btnOpenAdd').addEventListener('click', () => {
+    savePanel.classList.remove('show');
+    const willOpen = !addPanel.classList.contains('show');
+    addPanel.classList.toggle('show', willOpen);
+    if (willOpen) syncAddPanelFormation(true);
+  });
+  document.getElementById('btnCloseAdd').addEventListener('click', () => { addPanel.classList.remove('show'); if (state.editMode === 'placeNew') setEditMode(null); });
+  document.querySelectorAll('#newTypeBtns .seg-btn').forEach(b => {
+    b.addEventListener('click', () => {
+      state.pendingNew.type = b.dataset.type;
+      document.querySelectorAll('#newTypeBtns .seg-btn').forEach(x => x.classList.toggle('active', x === b));
+      syncAddPanelFormation(true);
+    });
+  });
+  document.querySelectorAll('#newSqBtns .seg-btn').forEach(b => {
+    b.addEventListener('click', () => {
+      state.pendingNew.squadron = Number(b.dataset.sq) || 1;
+      syncAddPanelFormation(true);
+    });
+  });
+  const newSqInput = document.getElementById('newSquadronInput');
+  const newSlInput = document.getElementById('newSlotInput');
+  newSqInput.addEventListener('input', () => {
+    const v = parseInt(newSqInput.value, 10);
+    if (!Number.isNaN(v)) {
+      state.pendingNew.squadron = clamp(v, 1, 99);
+      syncAddPanelFormation(true);
+    }
+  });
+  newSqInput.addEventListener('blur', () => {
+    const v = parseInt(newSqInput.value, 10);
+    state.pendingNew.squadron = clamp(Number.isNaN(v) ? 1 : v, 1, 99);
+    newSqInput.value = String(state.pendingNew.squadron);
+    syncAddPanelFormation(false);
+  });
+  newSlInput.addEventListener('input', () => {
+    const v = parseInt(newSlInput.value, 10);
+    if (!Number.isNaN(v)) {
+      state.pendingNew.slot = clamp(v, 1, 99);
+      syncAddPanelFormation(false);
+    }
+  });
+  newSlInput.addEventListener('blur', () => {
+    const v = parseInt(newSlInput.value, 10);
+    state.pendingNew.slot = clamp(Number.isNaN(v) ? 1 : v, 1, 99);
+    newSlInput.value = String(state.pendingNew.slot);
+    syncAddPanelFormation(false);
+  });
+  document.querySelectorAll('#newOriginBtns .seg-btn').forEach(b => {
+    b.addEventListener('click', () => {
+      state.pendingNew.origin = b.dataset.origin;
+      document.querySelectorAll('#newOriginBtns .seg-btn').forEach(x => x.classList.toggle('active', x === b));
+    });
+  });
+  document.getElementById('newFormPreview').addEventListener('click', () => {
+    const prevEl = document.getElementById('newFormPreview');
+    if (!prevEl.classList.contains('dup')) return;
+    const ns = parseInt(prevEl.dataset.nextSlot, 10);
+    if (!Number.isNaN(ns)) {
+      state.pendingNew.slot = ns;
+      newSlInput.value = String(ns);
+      syncAddPanelFormation(false);
+    }
+  });
+  document.getElementById('btnConfirmAdd').addEventListener('click', () => {
+    const sq = clamp(parseInt(newSqInput.value, 10) || state.pendingNew.squadron || 1, 1, 99);
+    const sl = clamp(parseInt(newSlInput.value, 10) || state.pendingNew.slot || 1, 1, 99);
+    const cs = formatFormationCallsign(sq, state.pendingNew.type, sl);
+    if (isCallsignUsed(cs)) {
+      syncAddPanelFormation(false);
+      showToast(`编号 ${cs} 已使用过，不可重复，请点击提示跳转至下一可用编号`);
+      return;
+    }
+    state.pendingNew.squadron = sq;
+    state.pendingNew.slot = sl;
+    addPanel.classList.remove('show');
+    if (state.pendingNew.origin === 'deck') {
+      setEditMode('placeNew');
+      const cs = formatFormationCallsign(sq, state.pendingNew.type, sl);
+      showToast(`请在飞行甲板点击放置 第${sq}编队 第${sl}架 ${AircraftSpec[state.pendingNew.type].code} (${cs})`);
+    } else {
+      addNewAircraft(state.pendingNew.type, state.pendingNew.origin, null, sq, sl);
+    }
+  });
+
+  document.querySelectorAll('#originBtns .seg-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const ac = state.fleet[state.selected];
+      const next = btn.dataset.origin;
+      if (ac.origin === next) return;
+      pushUndo('切换出动来源');
+      ac.origin = next;
+      if (next === 'deck' && ac.returnTarget !== 'origin') ac.returnTarget = null;
+      if (next !== 'deck' && ac.returnTarget === 'origin') ac.returnTarget = null;
+      recompute();
+      showToast(`${ac.id} 出动来源已切换 → ${next === 'deck' ? '甲板任意位置' : next + ' 机库升降机'}`);
+    });
+  });
+
+  document.getElementById('btnAutoClose').addEventListener('click', () => {
+    const ac = state.fleet[state.selected];
+    pushUndo('一键补全闭环');
+    const spec = AircraftSpec[ac.type];
+    if (!ac.station) ac.station = spec.stations[0];
+    if (ac.origin === 'deck') {
+      ac.returnTarget = 'origin';
+    } else if (ac.returnTarget !== 'L1' && ac.returnTarget !== 'L2') {
+      ac.returnTarget = ac.origin;
+    }
+    setEditMode(null);
+    recompute();
+    showToast(`✓ ${ac.id} 已一键补全调度闭环`);
+  });
+
+  document.getElementById('btnEditOut').addEventListener('click', () => setEditMode(state.editMode === 'editOut' ? null : 'editOut'));
+  document.getElementById('btnUndoOut').addEventListener('click', () => {
+    const ac = state.fleet[state.selected];
+    if (ac.outWaypoints.length) { pushUndo('撤回出动拐点'); ac.outWaypoints.pop(); recompute(); }
+    else if (ac.station) { pushUndo('断开起飞位连接'); ac.station = null; ac.returnTarget = null; recompute(); showToast('已断开起飞位连接'); }
+  });
+  document.getElementById('btnClearOut').addEventListener('click', () => {
+    const ac = state.fleet[state.selected];
+    pushUndo('清空出动路径');
+    ac.outWaypoints = []; ac.station = null; ac.returnTarget = null;
+    recompute(); showToast(`已清空 ${ac.id} 出动路径（当前未闭环）`);
+  });
+
+  document.getElementById('btnEditRet').addEventListener('click', () => setEditMode(state.editMode === 'editRet' ? null : 'editRet'));
+  document.getElementById('btnLockRetSpot').addEventListener('click', () => {
+    const ac = state.fleet[state.selected];
+    if (!ac || !ac.station) return;
+    const plan = state.analysis.plans[state.selected];
+    if (ac.retWaypoints.length === 0) {
+      if (AircraftSpec[ac.type].mode !== 'helo' || !plan || !plan.landEndPt) return;
+      pushUndo('在降落点原地停稳');
+      ac.returnTarget = 'spot';
+      ac.returnPos = { x: plan.landEndPt.x, y: plan.landEndPt.y, a: plan.landEndPt.a };
+      setEditMode(null);
+      recompute();
+      showToast(`✓ ${ac.id} 已锁定在 ${plan.landSt ? plan.landSt.id : ac.station} 降落点原地停稳`);
+      return;
+    }
+    pushUndo('锁定异位停机位');
+    const last = ac.retWaypoints.pop();
+    const prev = ac.retWaypoints.length ? ac.retWaypoints[ac.retWaypoints.length - 1] : plan.landEndPt;
+    ac.returnTarget = 'spot';
+    ac.returnPos = { x: last.x, y: last.y, a: prev ? angleOf(prev, last) : 0 };
+    setEditMode(null);
+    recompute();
+    showToast(`✓ ${ac.id} 已锁定异位停机位`);
+  });
+  document.getElementById('btnUndoRet').addEventListener('click', () => {
+    const ac = state.fleet[state.selected];
+    if (ac.returnTarget) { pushUndo('断开返航终点'); ac.returnTarget = null; ac.returnPos = null; recompute(); showToast('已断开返航终点'); }
+    else if (ac.retWaypoints.length) { pushUndo('撤回返航拐点'); ac.retWaypoints.pop(); recompute(); }
+  });
+  document.getElementById('btnClearRet').addEventListener('click', () => {
+    const ac = state.fleet[state.selected];
+    pushUndo('清空返航路径');
+    ac.retWaypoints = []; ac.returnTarget = null; ac.returnPos = null;
+    recompute(); showToast(`已清空 ${ac.id} 返航路径（当前未闭环）`);
+  });
+
+  const delaySliderEl = document.getElementById('delaySlider');
+  const delayInputEl = document.getElementById('delayInput');
+  delaySliderEl.addEventListener('input', e => {
+    const ac = state.fleet[state.selected];
+    if (!ac) return;
+    const v = clamp(parseFloat(e.target.value) || 0, 0, 3600);
+    ac.delay = Math.round(v * 2) / 2;
+    delayInputEl.value = ac.delay;
+    recompute();
+  });
+  delayInputEl.addEventListener('input', e => {
+    const ac = state.fleet[state.selected];
+    if (!ac) return;
+    const raw = parseFloat(e.target.value);
+    if (!Number.isFinite(raw)) return;
+    if (raw >= 0 && raw <= 3600) {
+      ac.delay = Math.round(raw * 10) / 10;
+      delaySliderEl.value = ac.delay;
+      recompute();
+    }
+  });
+  const commitDelayInput = () => {
+    const ac = state.fleet[state.selected];
+    if (!ac) return;
+    const raw = parseFloat(delayInputEl.value);
+    const v = clamp(Number.isFinite(raw) ? raw : ac.delay, 0, 3600);
+    ac.delay = Math.round(v * 10) / 10;
+    delayInputEl.value = ac.delay;
+    delaySliderEl.value = ac.delay;
+    recompute();
+  };
+  delayInputEl.addEventListener('change', commitDelayInput);
+  delayInputEl.addEventListener('blur', commitDelayInput);
+  const airSliderEl = document.getElementById('airSlider');
+  const airInputEl = document.getElementById('airInput');
+  airSliderEl.addEventListener('input', e => {
+    const v = clamp(parseInt(e.target.value, 10) || 10, 10, 3600);
+    state.fleet[state.selected].airTime = v;
+    airInputEl.value = v;
+    recompute();
+  });
+  airInputEl.addEventListener('input', e => {
+    const raw = parseInt(e.target.value, 10);
+    if (!Number.isFinite(raw)) return;
+    if (raw >= 10 && raw <= 3600) {
+      state.fleet[state.selected].airTime = raw;
+      airSliderEl.value = raw;
+      recompute();
+    }
+  });
+  const commitAirInput = () => {
+    const raw = parseInt(airInputEl.value, 10);
+    const v = clamp(Number.isFinite(raw) ? raw : state.fleet[state.selected].airTime, 10, 3600);
+    state.fleet[state.selected].airTime = v;
+    airInputEl.value = v;
+    airSliderEl.value = v;
+    recompute();
+  };
+  airInputEl.addEventListener('change', commitAirInput);
+  airInputEl.addEventListener('blur', commitAirInput);
+
+  document.getElementById('btnRotateCCW').addEventListener('click', () => {
+    const ac = state.fleet[state.selected];
+    if (ac.origin !== 'deck') return;
+    pushUndo('旋转机头朝向');
+    ac.startPos.a = normAngle(ac.startPos.a - 10 * RAD); recompute();
+  });
+  document.getElementById('btnRotateCW').addEventListener('click', () => {
+    const ac = state.fleet[state.selected];
+    if (ac.origin !== 'deck') return;
+    pushUndo('旋转机头朝向');
+    ac.startPos.a = normAngle(ac.startPos.a + 10 * RAD); recompute();
+  });
+  document.getElementById('btnFold').addEventListener('click', () => {
+    const ac = state.fleet[state.selected];
+    if (ac.origin !== 'deck') return;
+    pushUndo('切换机翼折叠');
+    ac.startFold = !ac.startFold; recompute();
+  });
+  document.getElementById('btnDeleteCraft').addEventListener('click', () => {
+    if (state.fleet.length === 0) return;
+    const removed = state.fleet.splice(state.selected, 1)[0];
+    state.usedIds.add(removed.id);
+    state.selected = state.fleet.length ? Math.max(0, state.selected - 1) : -1;
+    setEditMode(null); recompute();
+    if (addPanel.classList.contains('show')) syncAddPanelFormation(true);
+    showToast(`已移除 ${removed.id}（该编号不再复用）`);
+  });
+
+  function setActivePresetButton(activeId) {
+    ['btnCyclic32', 'btnMassPreset', 'btnReset'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.classList.toggle('primary', id === activeId);
+    });
+  }
+
+  function loadFleetPreset(fleetArr, msg, activeBtnId = null, savedUsedIds = null) {
+    state.fleet = fleetArr;
+    state.undoStack = [];
+    updateUndoUI();
+    state.usedIds = new Set(Array.isArray(savedUsedIds) ? savedUsedIds : []);
+    fleetArr.forEach(a => { if (a && a.id) state.usedIds.add(a.id); if (a && AircraftSpec[a.type]) a.color = AircraftSpec[a.type].color; });
+    state.selected = fleetArr.length ? 0 : -1;
+    state.time = 0;
+    state.playing = false;
+    state.editMode = null;
+    document.getElementById('modeBanner').classList.remove('show');
+    deckCanvas.classList.remove('editing');
+    document.getElementById('btnPlay').textContent = '▶ 播放';
+    setActivePresetButton(activeBtnId);
+    recompute();
+    syncAddPanelFormation(true);
+    showToast(msg);
+  }
+
+  document.getElementById('btnCyclic32').addEventListener('click', () => {
+    setMenuOpen(false);
+    loadFleetPreset(createCyclic32Fleet(), '已加载双编队 32 机编队', 'btnCyclic32');
+  });
+  document.getElementById('btnMassPreset').addEventListener('click', () => {
+    setMenuOpen(false);
+    loadFleetPreset(createMassDeckFleet(), '已加载满编 16 机编队', 'btnMassPreset');
+  });
+  document.getElementById('btnEmptyMass').addEventListener('click', () => {
+    loadFleetPreset(createMassDeckFleet(), '已加载满编 16 机编队', 'btnMassPreset');
+  });
+  document.getElementById('btnClearDeck').addEventListener('click', () => {
+    setMenuOpen(false);
+    loadFleetPreset([], '已清空飞行甲板，可点击「调度」→「+ 添加飞机」自由编排');
+  });
+  document.getElementById('btnEmptyAdd').addEventListener('click', () => {
+    addPanel.classList.add('show');
+    syncAddPanelFormation(true);
+  });
+
+  const SAVE_KEY = 'fujian_cv18_saved_cases_v1';
+  const saveNameInput = document.getElementById('saveNameInput');
+  const saveListEl = document.getElementById('saveList');
+
+  function readSavedCases() {
+    try { return JSON.parse(localStorage.getItem(SAVE_KEY) || '[]'); }
+    catch { return []; }
+  }
+  function writeSavedCases(list) {
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(list)); } catch {}
+  }
+  function renderSavedCases() {
+    const list = readSavedCases();
+    saveListEl.innerHTML = '';
+    if (!list.length) {
+      saveListEl.innerHTML = '<div style="font-size:11px;color:#64748b;text-align:center;padding:8px 0;">暂无本地存档，输入名称点击「保存」即可记录当前编队</div>';
+      return;
+    }
+    list.forEach((item, idx) => {
+      const row = document.createElement('div');
+      row.className = 'save-item';
+      row.innerHTML = `<div class="save-meta"><span class="save-name"></span><span class="save-sub">${item.fleet.length}架 · 闭环 ${item.closed}/${item.fleet.length} · ${item.savedAt}</span></div>` +
+        `<div class="save-btns"><button class="btn primary sm" style="height:24px;padding:0 8px;">加载</button><button class="btn danger sm" style="height:24px;padding:0 7px;">删</button></div>`;
+      row.querySelector('.save-name').textContent = item.name;
+      const [btnLoad, btnDel] = row.querySelectorAll('button');
+      btnLoad.addEventListener('click', () => {
+        const cloned = JSON.parse(JSON.stringify(item.fleet));
+        savePanel.classList.remove('show');
+        setSidebarOpen(false);
+        loadFleetPreset(cloned, `已读取存档「${item.name}」(${cloned.length}架)`, null, item.usedIds);
+      });
+      btnDel.addEventListener('click', () => {
+        const next = readSavedCases();
+        next.splice(idx, 1);
+        writeSavedCases(next);
+        renderSavedCases();
+        showToast(`已删除存档「${item.name}」`);
+      });
+      saveListEl.appendChild(row);
+    });
+  }
+
+  document.getElementById('btnOpenSaves').addEventListener('click', () => {
+    setMenuOpen(false);
+    setSidebarOpen(true);
+    addPanel.classList.remove('show');
+    savePanel.classList.add('show');
+    if (!saveNameInput.value.trim()) saveNameInput.value = `自定义方案 ${readSavedCases().length + 1}`;
+    renderSavedCases();
+  });
+  document.getElementById('btnCloseSaves').addEventListener('click', () => savePanel.classList.remove('show'));
+
+  document.getElementById('btnSaveCase').addEventListener('click', () => {
+    if (state.fleet.length === 0) { showToast('当前甲板为空，请先添加至少一架舰载机再保存'); return; }
+    const name = saveNameInput.value.trim() || `自定义方案 ${readSavedCases().length + 1}`;
+    const list = readSavedCases();
+    const now = new Date();
+    const ts = `${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    const entry = {
+      name,
+      savedAt: ts,
+      closed: state.analysis.closedCount,
+      fleet: JSON.parse(JSON.stringify(state.fleet)),
+      usedIds: Array.from(state.usedIds)
+    };
+    const existingIdx = list.findIndex(x => x.name === name);
+    if (existingIdx >= 0) list[existingIdx] = entry;
+    else list.unshift(entry);
+    writeSavedCases(list);
+    saveNameInput.value = '';
+    renderSavedCases();
+    showToast(`✓ 已保存案例「${name}」(${entry.fleet.length}架)`);
+  });
+
+  document.getElementById('btnExportJson').addEventListener('click', () => {
+    if (state.fleet.length === 0) { showToast('当前甲板为空，无可导出数据'); return; }
+    const payload = { app: 'CV-18 Fujian Deck Ops', version: 1, exportedAt: new Date().toISOString(), fleet: state.fleet, usedIds: Array.from(state.usedIds) };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = `fujian-ops-${state.fleet.length}craft.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast(`已导出 JSON 方案文件 (${state.fleet.length}架)`);
+  });
+
+  const importFileInput = document.getElementById('importFileInput');
+  document.getElementById('btnImportJson').addEventListener('click', () => importFileInput.click());
+  importFileInput.addEventListener('change', e => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result));
+        const arr = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.fleet) ? parsed.fleet : null);
+        if (!arr) throw new Error('invalid');
+        savePanel.classList.remove('show');
+        setSidebarOpen(false);
+        loadFleetPreset(arr, `已导入案例文件「${file.name}」(${arr.length}架)`, null, parsed && parsed.usedIds);
+      } catch {
+        showToast('JSON 格式无效，请选择本系统导出的调度案例文件');
+      }
+      importFileInput.value = '';
+    };
+    reader.readAsText(file);
+  });
+
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Space' && e.target.tagName !== 'INPUT') { e.preventDefault(); document.getElementById('btnPlay').click(); }
+    if (e.code === 'Escape' && state.editMode) setEditMode(null);
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey && e.target.tagName !== 'INPUT') {
+      e.preventDefault();
+      performUndo();
+    }
+  });
+
+  let lastTs = 0;
+  function tick(ts) {
+    if (!lastTs) lastTs = ts;
+    const dt = Math.min(0.05, (ts - lastTs) / 1000);
+    lastTs = ts;
+    if (state.playing) {
+      state.time += dt * state.speed;
+      if (state.time >= state.analysis.duration) {
+        state.time = state.analysis.duration;
+        state.playing = false;
+        document.getElementById('btnPlay').textContent = '▶ 播放';
+      }
+      updateClock(); renderGantt(); renderDeck();
+    } else if (state.editMode) {
+      renderDeck();
+    }
+    requestAnimationFrame(tick);
+  }
+
+  window.addEventListener('resize', resizeCanvases);
+  window.addEventListener('load', () => {
+    recompute();
+    resizeCanvases();
+    requestAnimationFrame(tick);
+  });
+})();
+</script>
+</body>
+</html>
